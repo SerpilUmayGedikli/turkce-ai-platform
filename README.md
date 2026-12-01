@@ -330,6 +330,18 @@ python demo/cv_demo.py                                   # http://localhost:7861
 cd api && python -m app.cv app/cv/ornekler/ornek_cv.txt app/cv/ornekler/ornek_ilan.txt --cikti ciktilar
 ```
 
+## Türkçe Dil Modeli (sıfırdan, ücretsiz)
+
+`api/app/dilmodeli/`: morfeme duyarlı BPE tokenizer'ı (MorphBPE fikri), Llama tarzı Transformer
+(RMSNorm, RoPE, SwiGLU, GQA), Muon + AdamW optimizer'ı, ve SFT / DPO / GRPO hizalama. Ek görevleri
+(kök + ek → doğru biçim) kuralla doğrulanabilir ödül verir; ücretli API gerekmez.
+Yöntemler, GitHub taraması, katsayıların kaynak durumu, Türkiye'deki çalışmalar ve ölçümler
+için [YONTEMLER.md](api/app/dilmodeli/YONTEMLER.md) dosyasına bakın.
+
+```bash
+cd api && python -m pytest -q tests/test_dilmodeli.py   # 51 test
+```
+
 ## Yol haritası
 
 - [x] **Hafta 1–2:** Gateway, sıfırdan agent döngüsü, araç sistemi, testler
