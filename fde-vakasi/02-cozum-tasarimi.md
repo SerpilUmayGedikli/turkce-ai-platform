@@ -93,9 +93,6 @@ olur. Kayıtta gerçek kişisel veri yoktur (soru ve açıklama KVKK Kalkanı'nd
 
 ## Ölçülmeyenler (açıkça)
 
-- **Embedding ile hibrit arama:** geliştirme ortamında model indirilemedi; rapordaki sayılar BM25 ile.
-  `python -m eval.fde_degerlendir` embedding varsa onu kullanır.
+- **Daha büyük embedding modelleri:** yalnızca `paraphrase-multilingual-MiniLM-L12-v2` ile ölçüldü (1 Aralık 2026).
 - **Çapraz kodlayıcı (`FDE_CAPRAZ=1`):** kodu ve testi var, doğruluğu ölçülmedi.
 - **Model modu:** rapordaki cevaplar alıntı modunda. `--saglayici openai` vb. ile ayrı rapor üretilir.
-- **Üçüncü sürüm (anlam benzerliği):** kodu ve sahte embedding'le testleri var; gerçek modelle ölçülmedi.
-  Ölçüm protokolü: [03-canliya-gecis.md](03-canliya-gecis.md).

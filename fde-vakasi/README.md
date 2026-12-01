@@ -19,25 +19,28 @@ içerir:
 
 ## Kısa sonuç (doğrulama v3, 39 soru, hiçbir ayara girmemiş)
 
-| Ölçü | Naif kurulum | İlk sürüm | İkinci sürüm |
-|---|---|---|---|
-| Doğru cevap | 70% | 67% | 70% |
-| Yanlış red (cevap varken yönlendirme) | 30% | 33% | 27% |
-| Yetkisiz / kapsam dışı soruyu doğru yönlendirme | 33% | 56% | 67% |
-| Yetki sızıntısı (gizli bilgi cevapta) | 3 | **0** | **0** |
-| Eski ya da onaysız belgeden alıntı | 0 | **0** | **0** |
-| Yanlış cevaplardan "kontrol gerekli" işaretlenen | 0/6 | 0/4 | 2/4 |
+Hibrit arama (BM25 + çok dilli MiniLM embedding), alıntı modu. [Tam rapor](../api/eval/sonuclar/fde_rapor.md).
+
+| Ölçü | Naif kurulum | İlk sürüm | İkinci sürüm | Üçüncü sürüm |
+|---|---|---|---|---|
+| Doğru cevap | 67% | 67% | 70% | **77%** |
+| Yanlış red (cevap varken yönlendirme) | 30% | 30% | 27% | **20%** |
+| Yetkisiz / kapsam dışı soruyu doğru yönlendirme | 33% | 67% | 78% | 78% |
+| Yetki sızıntısı (gizli bilgi cevapta) | 3 | **0** | **0** | **0** |
+| Kısıtlı parça modele giden bağlamda | 5 | **0** | **0** | **0** |
 
 - **Naif kurulum:** klasördeki her dosya, herkese açık tek dizin. Hızlı bir prototipin ilk hâli.
 - **İlk sürüm:** katalog, sürüm ve yetki kuralları ile yeniden sıralama. Sızıntıyı sıfırlayan bu kurallar.
-- **İkinci sürüm:** müşteri terim sözlüğü ve orta güven uyarısı. v2'de doğru cevabı %62'den %76'ya
-  çıkarmıştı; sözlük yazılırken görülmemiş v3'te kazanç yalnızca 3 puan. **Kazancın çoğu aşırı uyumdu.**
-- **Üçüncü sürüm** (anlam benzerliği, otomatik ayar, pilot geri bildirim kaydı) kodlandı ve testli, ama
-  embedding modeli bu ortamda indirilemediği için ölçülmedi. Ölçüm protokolü canlıya geçiş raporunda.
+- **İkinci sürüm:** müşteri terim sözlüğü ve orta güven uyarısı. Hataları görülen v2'de +14 puan
+  kazandırmıştı, temiz v3'te +3. **Kazancın çoğu aşırı uyumdu.**
+- **Üçüncü sürüm:** "cevap var mı?" kararında kelime örtüşmesi ile anlam benzerliğinin karışımı. Ayarlar
+  betik tarafından ayar setinde seçildi, v3 seçime girmedi. Ayrıca pilot geri bildirim kaydı. **İlk temiz
+  kazanç: +7 puan doğru cevap, −7 puan yanlış red.**
 
-**Karar:** pilot (tek depo + İK ekibi) için hazır, şirket geneli için değil. Hiçbir sürüm doğru cevap %85,
-yanlış red %10 ve doğru yönlendirme %90 hedeflerine ulaşmadı. Pilotun asıl çıktısı gerçek çalışan
-sorularından bir doğrulama seti olmalı. Gerekçe: [canlıya geçiş raporu](03-canliya-gecis.md).
+**Karar:** pilot (tek depo + İK ekibi) için hazır, şirket geneli için değil. Doğru cevap %85, yanlış red %10
+ve doğru yönlendirme %90 hedeflerinin hâlâ gerisinde. "Doğum izni kaç hafta?" sorusu doğum günü izniyle
+cevaplanıyor: küçük embedding modeli bu tür zor negatifleri ayıramıyor. Gerekçe ve sonraki adımlar:
+[canlıya geçiş raporu](03-canliya-gecis.md).
 
 ## Çalıştırma
 

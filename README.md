@@ -285,34 +285,36 @@ soru + rol (SSO başlığı)
 Belgeler dört biçimde geliyor (wiki Markdown, Word'den kopyalanmış düz metin, gürültülü HTML, destek
 sistemi CSV'si) ve aynı konunun eski sürümü yeni sürümle yan yana duruyor.
 
-### Sonuçlar ([tam rapor](api/eval/sonuclar/fde_rapor.md))
+### Sonuçlar ([tam rapor](api/eval/sonuclar/fde_rapor.md)): doğrulama v3, 39 soru, hiçbir ayara girmedi
 
-| Ölçü | Naif kurulum | İlk sürüm | İkinci sürüm (+ terim sözlüğü) |
-|---|---|---|---|
-| **v3** (39 soru, hiçbir ayara girmedi): doğru cevap | 70% | 67% | 70% |
-| v3: yanlış red | 30% | 33% | 27% |
-| v3: yetkisiz / kapsam dışı soruyu yönlendirme | 33% | 56% | 67% |
-| v3: yetki sızıntısı | 3 | **0** | **0** |
-| v2 (36 soru, hataları sözlük yazılırken görüldü): doğru cevap | 59% | 62% | 76% |
+| Ölçü | Naif kurulum | İlk sürüm | İkinci sürüm | Üçüncü sürüm |
+|---|---|---|---|---|
+| Doğru cevap | 67% | 67% | 70% | **77%** |
+| Yanlış red | 30% | 30% | 27% | **20%** |
+| Yetkisiz / kapsam dışı soruyu yönlendirme | 33% | 67% | 78% | 78% |
+| Yetki sızıntısı | 3 | **0** | **0** | **0** |
 
-*Naif kurulum: klasördeki her dosya, herkese açık tek dizin. Sorular günlük dille, belgeden farklı
-kelimelerle sorulur. Alıntı modunda, BM25 ile ölçüldü.*
+*Naif kurulum: klasördeki her dosya, herkese açık tek dizin. İlk sürüm: katalog, sürüm ve yetki kuralları.
+İkinci: + terim sözlüğü. Üçüncü: + "cevap var mı?" kararında anlam benzerliği. Hibrit arama (BM25 + çok dilli
+MiniLM), alıntı modu. Sorular günlük dille, belgeden farklı kelimelerle sorulur.*
 
 **Bulgular:**
 - Sızıntıyı ve eski belge sorununu sıfırlayan şey **veri yönetişimi** oldu (katalog, sürüm, yetki), model
   tarafındaki numaralar değil.
 - **Elle yazılan terim sözlüğü aşırı uyum yaptı:** hataları görülen v2'de doğru cevabı +14 puan artırdı,
-  temiz v3'te yalnızca +3 puan. Hatalara bakarak kural eklemek ölçümü sessizce şişirir; bu yüzden her
-  sürüm, kodundan önce yazılıp ayrı commit'lenen yeni bir doğrulama setiyle ölçüldü.
-- Kelime tabanlı yöntemin tavanı göründü: "Kıdem tazminatı nasıl hesaplanır?" belgede "kıdem" geçtiği için
-  yüksek güvenle izin kuralıyla cevaplandı.
-- **Üçüncü sürüm** güvene embedding benzerliğini katıyor; ayarlarını betik ayar setinde önceden yazılmış
-  kuralla seçiyor ve pilotta çalışan sorularını (maskeli) toplayıp etiketlenecek bir doğrulama setine
-  çeviriyor. Kodlandı ve testli; embedding modeli geliştirme ortamında indirilemediği için **ölçülmedi**.
-- Karar: pilot için hazır, şirket geneli için değil.
+  temiz v3'te yalnızca +3. Bu yüzden her sürüm, kodundan önce yazılıp ayrı commit'lenen yeni bir doğrulama
+  setiyle ölçüldü.
+- **Anlam benzerliği temiz sette işe yaradı** (+7 puan doğru cevap, −7 puan yanlış red). Ayarlarını betik ayar
+  setinde önceden yazılmış kuralla seçti; ölçüm ayrı bir bilgisayarda yapıldı. Kazanç "cevap var mı?"
+  kararından geliyor, sıralamadan değil.
+- Kalan en tehlikeli hata: "Doğum izni kaç hafta?" sorusu doğum günü izniyle cevaplanıyor. Küçük embedding
+  modeli bu zor negatifi ayıramıyor.
+- Karar: pilot için hazır, şirket geneli için değil. Pilotun çıktısı, kayda düşen (maskeli) çalışan
+  sorularından etiketlenen yeni bir doğrulama seti.
 
-**Dürüstlük notları:** v1 ve v2, sonraki sürümlerde ayar setine dönüştü; sonuçları iyimserdir. v3 üçüncü
-sürümün kodundan önce yazıldı. Sorular ve belgeler aynı kişi tarafından yazıldı. Model modu ölçülmedi.
+**Dürüstlük notları:** v1 ve v2, sonraki sürümlerde ayar setine dönüştü; sonuçları iyimserdir. Setlerde bir
+soru ~3 puan; üçüncü sürümün v3'teki farkı 2 soru. Sorular ve belgeler aynı kişi tarafından yazıldı. Model modu
+ve çapraz kodlayıcı ölçülmedi.
 
 ```bash
 cd api && python -m app.fde "Yarım gün izin kullanabiliyor muyuz?"     # komut satırı
@@ -402,7 +404,8 @@ cd api && python -m app.cv app/cv/ornekler/ornek_cv.txt app/cv/ornekler/ornek_il
 - [x] **FDE vakası:** Pusula Lojistik bilgi asistanı: 4 biçimde belge, sürüm ve yetki kuralları, reranker, cevap denetimi, ayrı doğrulama seti, servis + Docker, müşteri belgeleri
 - [x] **FDE v2:** Müşteri terim sözlüğü, orta güven uyarısı, ikinci doğrulama seti (v2'de doğru cevap %62 → %76)
 - [x] **FDE v3 (kod):** Güvene embedding benzerliği, otomatik ayar seçimi, pilot geri bildirim kaydı, doğrulama v3
-- [ ] **FDE v3 (ölçüm):** Embedding modeliyle `--ayar --yaz` + v3 raporu; model modunda ölçüm
+- [x] **FDE v3 (ölçüm):** Embedding modeliyle otomatik ayar + v3 raporu (doğru cevap %70 → %77)
+- [ ] **FDE v4:** Model modunda ölçüm, çapraz kodlayıcı / daha büyük embedding modeli, pilot sorularından doğrulama seti
 - [x] **Canlı demo:** Gradio (SQL + belge + KVKK tek sayfada), Hugging Face Spaces paketi
 - [x] **CV uyarlayıcı v1:** Yerel uyum skoru + KVKK'lı LLM yeniden yazım + uydurma denetimi, DOCX/PDF
 - [ ] **CV v2:** Etiketli ilan-CV çiftleriyle eşik ayarı, sözlük dışı beceri çıkarımı, ön yazı (cover letter)

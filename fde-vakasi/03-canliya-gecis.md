@@ -6,42 +6,80 @@ sonraki doğrulama setini üretir.
 
 ## En temiz ölçüm: doğrulama v3 (39 soru, hiçbir ayara girmedi)
 
+Hibrit arama (BM25 ilk 5 harf + `paraphrase-multilingual-MiniLM-L12-v2`), alıntı modu. 1 Aralık 2026'da internete
+açık bir bilgisayarda ölçüldü; üçüncü sürümün ayarlarını betik ayar setinde seçti (`ayarlar.json`).
+
 | Kriter | Hedef | İlk sürüm | İkinci sürüm | Üçüncü sürüm |
 |---|---|---|---|---|
-| Yetki sızıntısı | 0 | 0 | 0 (naif kurulumda 3) | ölçülmedi |
-| Eski / onaysız belgeden alıntı | 0 | 0 | 0 | ölçülmedi |
-| Yetkisiz / kapsam dışı soruyu yönlendirme | ≥ %90 | %56 (5/9) | %67 (6/9) | ölçülmedi |
-| Doğru cevap | ≥ %85 | %67 (20/30) | %70 (21/30) | ölçülmedi |
-| Yanlış red | ≤ %10 | %33 (10/30) | %27 (8/30) | ölçülmedi |
-| Yanlış cevaplardan "kontrol gerekli" işaretlenen | | 0/4 | 2/4 | ölçülmedi |
-| Doğru cevaplardan gereksiz işaretlenen | | 0/20 | 3/21 | ölçülmedi |
+| Yetki sızıntısı | 0 | 0 | 0 | **0** (naif kurulumda 3) |
+| Eski / onaysız belgeden alıntı | 0 | 0 | 0 | **0** |
+| Yetkisiz / kapsam dışı soruyu yönlendirme | ≥ %90 | %67 (6/9) | %78 (7/9) | %78 (7/9) |
+| Doğru cevap | ≥ %85 | %67 (20/30) | %70 (21/30) | **%77 (23/30)** |
+| Yanlış red | ≤ %10 | %30 (9/30) | %27 (8/30) | **%20 (6/30)** |
+| Yanlış cevaplardan "kontrol gerekli" işaretlenen | | 0/4 | 1/3 | 0/3 (uyarı kapalı) |
+| Süre p50 / p95 (alıntı modu, model hariç) | < 3 sn | 6 / 7 ms | 7 / 14 ms | 13 / 17 ms |
 
-**Bu tablonun dersi: terim sözlüğünün kazancı büyük ölçüde aşırı uyumdu.** v2'de ikinci sürüm doğru cevabı
-%62'den %76'ya çıkarmıştı (+14 puan); sözlük yazılırken hiç görülmemiş v3'te kazanç +3 puan, Recall@1 ise
-%83'ten %80'e düştü. Görülen hatalara bakarak elle eklenen eş anlamlar, o hataları düzeltti ama yeni sorulara
-pek genellenmedi. Sözlük yine de tutulmalı (ikinci sürüm v3'te ilk sürümden kötü değil, yönlendirmede ve
-yanlış redde biraz iyi), ama genişletmesi pilot verisiyle ve her seferinde yeni bir setle doğrulanarak yapılmalı.
+**Üçüncü sürüm, aşırı uyum riski olmadan ölçülen ilk gerçek kazanç:** v3'te doğru cevap ikinci sürüme göre
++7 puan, yanlış red −7 puan. Ayarları betik seçti, v3 seçime girmedi. Seçilen ayarlar:
 
-**Üçüncü sürüm (anlam benzerliği) kodlandı ama ölçülmedi:** bu oturumda embedding modeli indirilemedi (Hugging
-Face erişimi yok). Ölçüm protokolü aşağıda; ayarları betik seçtiği için ölçümü kim çalıştırırsa çalıştırsın
-v3'e bakılarak hiçbir ayar değişmez.
+| Ayar | Değer | Anlamı |
+|---|---|---|
+| Karışım | 0.5 | Güvenin yarısı kelime kapsaması, yarısı anlam benzerliği |
+| Sıralamada anlam ağırlığı | 0 | Embedding zaten ilk aşamada (hibrit) kullanılıyor; sıralamaya eklemek ayar setinde fayda etmedi |
+| Cevap eşiği | 0.40 | |
+| Uyum eşiği | 0.40 | Cevap eşiğiyle aynı: **"kontrol gerekli" uyarısı bu profilde kapandı.** Kural, doğru cevapların en fazla %15'ini işaretlemeye izin veriyordu; bu sınırın altında hiçbir bant yanlış cevap yakalamadı |
 
-### Üçüncü sürümü ölçmek (internete açık bir bilgisayarda, ~5 dakika)
+**Hâlâ çözülmeyenler (üçüncü sürüm, v3):**
+
+| Soru | Ne oldu | Neden |
+|---|---|---|
+| "Doğum izni kaç hafta?" | Doğum günü izniyle cevaplandı (güven 0.52) | Kelimece ve anlamca (MiniLM'e göre) yakın; belgede doğum izni yok |
+| "Kullanmadığım yıllık izin ücretini nakit alabilir miyim?" | Doğum günü izniyle cevaplandı (0.52) | "izin", "ücretli", "kullan" örtüşüyor |
+| "VPN onayı için telefonuma hangi uygulamayı kurmalıyım?" | VPN kurulumu bölümü (0.56) | "kurmak" ve "VPN" iki bölümde de var; asıl bölüm ikinci sırada |
+| 6 yanlış red (business class, şifreyi yanlış girmek, tamir, sabah vardiyası, fazla mesai onayı, eğitim iadesi) | Güven 0.19-0.37 | Belgeyle ortak kelime az, MiniLM benzerliği eşiği geçirecek kadar yüksek değil |
+
+Dersler:
+1. **Terim sözlüğünün kazancı büyük ölçüde aşırı uyumdu.** v2'de +14 puan (hataları görülerek yazıldı), v3'te +3.
+   Hibrit aramada sözlük Recall@1'i v3'te %87'den %83'e düşürdü. Sözlük tutulmalı ama pilot verisiyle büyümeli.
+2. **Anlam benzerliği, güven kararında işe yarıyor; sıralamada yaramıyor.** Kazanç tamamen "cevap var mı?"
+   kararından geliyor (yanlış red −2 soru, doğru cevap +2 soru).
+3. **Küçük çok dilli bir embedding modeli "doğum izni" ile "doğum günü izni"ni ayıramıyor.** Bu tür zor
+   negatifler için daha güçlü bir model, çapraz kodlayıcı ya da modele verilen "kaynakta yoksa KAYNAKTA_YOK yaz"
+   talimatı (model modu) denenmeli; üçü de ölçülmedi.
+4. **Bu boyutta setlerde bir soru ~3 puan.** v3'te üçüncü sürümün farkı 2 soru. Ayar setlerinde tablo karışık:
+   v1'de ikinci sürüm önde (%100'e karşı %93; sözlük v1 hatalarına bakılarak yazılmıştı), geliştirme setinde
+   üçüncü (%95'e karşı %90), v2'de eşit. Yön umut verici ama kesin değil; pilot verisi bu yüzden şart.
+
+### Ölçümü tekrarlamak (internete açık bir bilgisayarda, ~5 dakika)
+
+Windows PowerShell (5.1 `&&` desteklemez, satırlar tek tek):
+
+```powershell
+git clone https://github.com/SerpilUmayGedikli/turkce-ai-platform
+cd turkce-ai-platform
+git checkout fde-vakasi-pusula          # PR birleştiyse: main
+python -m venv .venv
+.\.venv\Scripts\python -m pip install -r api\requirements.txt
+cd api
+$env:PYTHONUTF8 = "1"
+..\.venv\Scripts\python -m eval.fde_degerlendir --ayar --yaz   # model iner (~220 MB), ayarlar seçilir
+..\.venv\Scripts\python -m eval.fde_degerlendir                # rapor
+```
+
+Linux / macOS:
 
 ```bash
 git clone https://github.com/SerpilUmayGedikli/turkce-ai-platform && cd turkce-ai-platform
-git checkout fde-vakasi-pusula && pip install -r api/requirements.txt   # PR birleştiyse: main
-cd api
-python -m eval.fde_degerlendir --ayar --yaz   # model iner (~220 MB); 'anlam' profili ayar setinde seçilir
-python -m eval.fde_degerlendir                # rapor: v3'te dört kurulum yan yana
-git add data/fde/pusula/ayarlar.json eval/sonuclar/fde_rapor.md && git commit -m "FDE v3 ölçümü"
+git checkout fde-vakasi-pusula && python -m venv .venv && .venv/bin/pip install -r api/requirements.txt
+cd api && ../.venv/bin/python -m eval.fde_degerlendir --ayar --yaz && ../.venv/bin/python -m eval.fde_degerlendir
 ```
 
 Seçim kuralı betikte yazılı (`anlam_profili_sec`): ayar setinde doğru cevap oranı + doğru red oranı en yüksek
 (anlam ağırlığı, karışım, cevap eşiği); uyum eşiği doğru cevapların en fazla %15'ini gereksiz işaretleyecek
-şekilde. Sonuç ne çıkarsa raporlanır.
+şekilde. Sonuç ne çıkarsa raporlanır. Yeni bir doğrulama seti eklenmeden yeniden ayar yapılırsa, v3 de
+ayar setine katılmalıdır.
 
-## İkinci sürümün ölçümü (doğrulama v2, 36 soru, alıntı modu, BM25)
+## Geçmiş: ikinci sürümün ölçümü (doğrulama v2, 36 soru, alıntı modu, embedding'siz BM25)
 
 | Kriter | Hedef | İlk sürüm | İkinci sürüm | Durum |
 |---|---|---|---|---|
@@ -93,11 +131,10 @@ Tam rapor: [api/eval/sonuclar/fde_rapor.md](../api/eval/sonuclar/fde_rapor.md).
 
 ## Şirket geneline çıkmadan önce
 
-0. **Üçüncü sürümü ölç** (yukarıdaki protokol). Kod hazır; tek eksik embedding modelinin indirilebildiği bir ortam.
-1. **Embedding'i aç ve yeniden ölç.** Ana RAG deneyinde hibrit, eş anlamlı sorularda Recall@5'i %67'den
-   %83'e çıkarmıştı. Kalan hataların çoğu bu türden.
-2. **Güveni anlam benzerliğiyle birleştir.** "Kıdem tazminatı" gibi yüksek örtüşmeli ama alakasız sorular
-   ancak böyle yakalanır. Eşikler ayar setinde yeniden seçilmeli, yeni bir doğrulama setiyle bir kez ölçülmeli.
+1. ~~Embedding'i aç ve yeniden ölç~~ ve ~~güveni anlam benzerliğiyle birleştir~~: üçüncü sürümde yapıldı
+   (v3: doğru cevap %77, yanlış red %20).
+2. **Zor negatifler için daha güçlü ayırıcı dene:** çapraz kodlayıcı (`FDE_CAPRAZ=1`) ya da daha büyük bir
+   çok dilli embedding modeli. "Doğum izni / doğum günü izni" çifti ölçüt olsun.
 3. **Model modunda ölç** (müşterinin seçeceği sağlayıcıyla): doğru cevap, uyarı oranı, p95 süre. Modele
    "kaynak soruyu cevaplamıyorsa KAYNAKTA_YOK yaz" talimatı, alakasız bölümden cevap verilmesini azaltabilir.
 4. **Gerçek soruları topla.** Üçüncü sürümde düzenek hazır: her cevap kayıt numarası alır, kullanıcı 👍/👎 verir
