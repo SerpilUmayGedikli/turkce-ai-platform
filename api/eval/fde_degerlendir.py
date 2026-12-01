@@ -1,9 +1,10 @@
 """FDE vakası değerlendirmesi: müşteriye "canlıya hazır mıyız?" sorusunun sayısal cevabı.
 
-Üç kurulumu yan yana ölçer:
-  Naif        : klasördeki her dosya, herkese açık tek dizin (hızlı prototipin ilk hâli)
-  İlk sürüm   : katalog + sürüm + yetki + yeniden sıralama (PR'ın ilk hâli, sözlüksüz)
-  İkinci sürüm: + müşteri terim sözlüğü + orta güven uyarısı
+Kurulumları yan yana ölçer:
+  Naif          : klasördeki her dosya, herkese açık tek dizin (hızlı prototipin ilk hâli)
+  İlk sürüm     : katalog + sürüm + yetki + yeniden sıralama (sözlüksüz)
+  İkinci sürüm  : + müşteri terim sözlüğü + orta güven uyarısı (güven = kelime kapsaması)
+  Üçüncü sürüm  : + anlam benzerliği sıralamada ve güvende (yalnızca embedding modeli yüklüyse)
 
 İki soruya cevap verir:
   1. Arama   : doğru parça ilk sıraya / ilk 3'e (modele giden bağlam) geliyor mu?
@@ -14,24 +15,30 @@ Varsayılan olarak alıntı modunda (modelsiz, deterministik) çalışır: API a
 sonuçlar tekrar üretilebilir. --saglayici ile gerçek bir modelle de çalıştırılabilir.
 
   cd api && python -m eval.fde_degerlendir                      # tüm setler, rapor yazar
-  cd api && python -m eval.fde_degerlendir --ayar               # AYAR setlerinde ağırlık/eşik taraması
+  cd api && python -m eval.fde_degerlendir --ayar               # ayar setinde tarama (yazmaz, yazdırır)
+  cd api && python -m eval.fde_degerlendir --ayar --yaz         # embedding varsa 'anlam' profilini seçip
+                                                                # data/fde/pusula/ayarlar.json'a yazar
   cd api && python -m eval.fde_degerlendir --saglayici openai   # model cevaplarıyla
+  cd api && python -m eval.fde_degerlendir --pilot eval/sonuclar/pilot_adaylar.csv   # etiketli pilot soruları
 """
 
 from __future__ import annotations
 
 import argparse
 import itertools
+import json
 import statistics
+from datetime import date
 from pathlib import Path
 
 from app.fde import saglayici as saglayici_modulu
-from app.fde.asistan import Asistan
+from app.fde import siralayici
+from app.fde.asistan import Asistan, alinti
 from app.fde.katalog import ROLLER, yukle
-from app.fde.siralayici import AGIRLIKLAR, CEVAP_ESIGI, UYUM_ESIGI, KapsamaSiralayici
+from app.fde.siralayici import KELIME_PROFILI, KapsamaSiralayici, profil
 from app.fde.terimler import BosSozluk
 
-from .fde_sorular import DOGRULAMA, DOGRULAMA_V2, GELISTIRME
+from .fde_sorular import DOGRULAMA, DOGRULAMA_V2, DOGRULAMA_V3, GELISTIRME
 from .rag_degerlendir import olc, sira_bul
 
 SONUC = Path(__file__).parent / "sonuclar" / "fde_rapor.md"
@@ -39,7 +46,8 @@ BAGLAM = 3
 ILK_SURUM_ESIGI = 0.35  # PR'ın ilk hâlindeki ayarlar; karşılaştırma için sabit
 ILK_SURUM_AGIRLIKLARI = {"kapsama": 1.0, "baslik": 0.5, "ilk_sira": 0.3}
 ESKI_DOSYALAR: set[str] = set()  # arşiv + katalog dışı dosyalar (kurulumlar() doldurur)
-AYAR_SETI = GELISTIRME + DOGRULAMA  # v1 doğrulaması incelendikten sonra ayar setine katıldı
+AYAR_SETI_V2 = GELISTIRME + DOGRULAMA  # ikinci sürümün ayar seti (kelime profili bununla seçildi)
+AYAR_SETI = GELISTIRME + DOGRULAMA + DOGRULAMA_V2  # üçüncü sürüm: v1 ve v2 incelendikten sonra ayar setinde
 
 
 def _gomucu():
@@ -136,43 +144,130 @@ def kurulumlar(gomucu):
 
 
 def asistanlar(kurumsal, naif, gomucu) -> dict[str, Asistan]:
-    """Karşılaştırılan üç kurulum. İlk iki kurulum, ilk sürümün davranışını birebir üretir."""
-    return {
-        "Naif": Asistan(naif, gomucu, esik=ILK_SURUM_ESIGI, uyum_esigi=0, sozluk=BosSozluk(),
-                        agirliklar=ILK_SURUM_AGIRLIKLARI),
-        "İlk sürüm": Asistan(kurumsal, gomucu, esik=ILK_SURUM_ESIGI, uyum_esigi=0, sozluk=BosSozluk(),
-                             agirliklar=ILK_SURUM_AGIRLIKLARI),
-        "İkinci sürüm": Asistan(kurumsal, gomucu),
+    """Karşılaştırılan kurulumlar. İlk iki kurulum ilk sürümün davranışını birebir üretir."""
+    ilk = {"agirliklar": ILK_SURUM_AGIRLIKLARI, "karisim": 1.0, "cevap_esigi": ILK_SURUM_ESIGI, "uyum_esigi": 0}
+    kurulum = {
+        "Naif": Asistan(naif, gomucu, sozluk=BosSozluk(), ayar=ilk),
+        "İlk sürüm": Asistan(kurumsal, gomucu, sozluk=BosSozluk(), ayar=ilk),
+        "İkinci sürüm": Asistan(kurumsal, gomucu, ayar=KELIME_PROFILI),
     }
+    if gomucu is not None and profil(True) is not KELIME_PROFILI:
+        kurulum["Üçüncü sürüm"] = Asistan(kurumsal, gomucu, ayar=profil(True))
+    return kurulum
 
 
 def ayar(gomucu) -> None:
-    """AYAR_SETI'nde (geliştirme + v1) tarama. Sonuçlar siralayici.py'ye elle yazılır; v2'ye bakılmaz."""
+    """Kelime profili taraması (ikinci sürüm, ayar seti v2). Sonuçlar siralayici.py'ye elle yazılmıştı."""
     kurumsal, *_ = kurulumlar(gomucu)
     kisitli = {p.kimlik: p.erisim for p in kurumsal}
-    asistan = Asistan(kurumsal, gomucu)
+    asistan = Asistan(kurumsal, None, ayar=KELIME_PROFILI)
     sonuc = []
     for b, s in itertools.product([0, 0.25, 0.5, 1.0], [0, 0.15, 0.3, 0.6]):
         for rol in ROLLER:
             arama, _ = asistan.dizin(rol)
             asistan._dizinler[rol] = (arama, KapsamaSiralayici(arama, {"baslik": b, "ilk_sira": s}))
-        m, _ = arama_olc(asistan, AYAR_SETI, True)
+        m, _ = arama_olc(asistan, AYAR_SETI_V2, True)
         sonuc.append((m["MRR"], m["R@1"], b, s))
-    print(f"Yeniden sıralama (ayar seti, {len(AYAR_SETI)} soru): MRR / R@1 / baslik / ilk_sira")
+    print(f"Yeniden sıralama (ayar seti v2, {len(AYAR_SETI_V2)} soru): MRR / R@1 / baslik / ilk_sira")
     for satir in sorted(sonuc, reverse=True)[:6]:
         print("  %.3f  %.0f%%  baslik=%s ilk_sira=%s" % (satir[0], satir[1] * 100, satir[2], satir[3]))
 
     print("\nCevap eşiği (uyum uyarısı kapalı): doğru cevap / yanlış red / doğru red")
     for esik in [0.25, 0.3, 0.35, 0.4, 0.45, 0.5]:
-        say, _ = asistan_olc(Asistan(kurumsal, gomucu, esik=esik, uyum_esigi=0), AYAR_SETI, kisitli, None)
+        say, _ = asistan_olc(Asistan(kurumsal, None, esik=esik, uyum_esigi=0, ayar=KELIME_PROFILI),
+                             AYAR_SETI_V2, kisitli, None)
         print(f"  eşik {esik:.2f}: doğru {say['dogru']}/{say['cevaplanabilir']}, yanlış red {say['yanlis_red']}, "
               f"doğru red {say['dogru_red']}/{say['cevapsiz']}")
 
-    print(f"\nUyum uyarısı eşiği (cevap eşiği {CEVAP_ESIGI}): yanlış cevabı işaretleme / doğru cevabı işaretleme")
-    for uyum in [0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7]:
-        say, _ = asistan_olc(Asistan(kurumsal, gomucu, uyum_esigi=uyum), AYAR_SETI, kisitli, None)
-        print(f"  uyum {uyum:.2f}: yanlışların işaretlenen {say['yanlis_isaretli']}/{say['yanlis']}, "
-              f"doğruların işaretlenen {say['dogru_isaretli']}/{say['dogru']}")
+
+# ---------------------------------------------------------------- üçüncü sürüm: otomatik ayar
+ANLAM_AGIRLIKLARI = [0.0, 0.5, 1.0]
+KARISIMLAR = [0.0, 0.25, 0.5, 0.75, 1.0]
+ESIKLER = [round(0.10 + 0.025 * i, 3) for i in range(33)]  # 0.10 ... 0.90
+GEREKSIZ_ISARET_SINIRI = 0.15
+
+
+def _soru_olcumleri(asistan: Asistan, sorular: list[dict]) -> list[dict]:
+    """Her soru için en iyi parçanın kapsaması, benzerliği ve alıntı cevabının doğruluğu.
+    Eşikler bu değerlerden hesaplanır; aramayı her eşik için yeniden çalıştırmaya gerek kalmaz."""
+    olcum = []
+    for o in sorular:
+        arama, puanlar = asistan.getir(o["soru"], o["rol"])
+        en = puanlar[0] if puanlar else None
+        dogru = False
+        if o["altin"] and en is not None:
+            cevap = alinti(o["soru"], arama.parcalar[en.indeks], arama.bm25["on5"].idf)
+            dogru = o["beklenen"].lower() in cevap.lower()
+        olcum.append({"cevaplanabilir": bool(o["altin"]), "dogru": dogru,
+                      "kapsama": en.kapsama if en else 0.0, "benzerlik": (en.benzerlik or 0.0) if en else 0.0})
+    return olcum
+
+
+def anlam_profili_sec(gomucu, sorular: list[dict]) -> tuple[dict, list[str]]:
+    """Üçüncü sürümün ayarlarını ÖNCEDEN YAZILMIŞ kuralla seçer. Doğrulama v3 bu fonksiyona girmez.
+
+    Kural:
+      1. (anlam ağırlığı, karışım, cevap eşiği) üçlüsünden, ayar setinde
+         doğru cevap oranı + doğru red oranı en yüksek olan seçilir. Eşitlikte: doğru cevabı çok olan,
+         sonra küçük anlam ağırlığı, sonra büyük karışım (kelimeye yakın), sonra küçük eşik.
+      2. Uyum eşiği, cevap eşiği ile +0.30 arasından: doğru cevapların en fazla %15'ini gereksiz
+         işaretleyen eşikler içinde yanlış cevapları en çok işaretleyen; eşitlikte küçük olan.
+    """
+    kurumsal, _ = yukle(mod="kurumsal")
+    n_cev = sum(o["altin"] is not None for o in sorular)
+    n_red = len(sorular) - n_cev
+    adaylar, satirlar = [], []
+    for a in ANLAM_AGIRLIKLARI:
+        asistan = Asistan(kurumsal, gomucu, ayar={**KELIME_PROFILI, "karisim": 0.0,
+                                                  "agirliklar": {**KELIME_PROFILI["agirliklar"], "anlam": a}})
+        olcum = _soru_olcumleri(asistan, sorular)
+        for w, esik in itertools.product(KARISIMLAR, ESIKLER):
+            guven = [w * x["kapsama"] + (1 - w) * x["benzerlik"] for x in olcum]
+            dogru = sum(x["dogru"] and g >= esik for x, g in zip(olcum, guven, strict=True))
+            dogru_red = sum(not x["cevaplanabilir"] and g < esik for x, g in zip(olcum, guven, strict=True))
+            skor = dogru / n_cev + dogru_red / n_red
+            adaylar.append(((-skor, -dogru, a, -w, esik), a, w, esik, dogru, dogru_red, olcum, guven))
+    adaylar.sort(key=lambda x: x[0])
+    _, a, w, esik, dogru, dogru_red, olcum, guven = adaylar[0]
+
+    uyumlar = []
+    for uyum in [round(esik + 0.025 * i, 3) for i in range(13)]:
+        verilen = [(x, g) for x, g in zip(olcum, guven, strict=True) if g >= esik]
+        yanlis = [g for x, g in verilen if not x["dogru"]]
+        dogrular = [g for x, g in verilen if x["dogru"]]
+        gereksiz = sum(g < uyum for g in dogrular) / (len(dogrular) or 1)
+        if gereksiz <= GEREKSIZ_ISARET_SINIRI:
+            uyumlar.append((-sum(g < uyum for g in yanlis), uyum, len(yanlis), gereksiz))
+    uyumlar.sort()
+    yakalanan, uyum, n_yanlis, gereksiz = (-uyumlar[0][0], uyumlar[0][1], uyumlar[0][2], uyumlar[0][3]) \
+        if uyumlar else (0, esik, 0, 0.0)
+
+    satirlar.append(f"Seçilen: anlam ağırlığı {a}, karışım {w}, cevap eşiği {esik}, uyum eşiği {uyum}")
+    satirlar.append(f"Ayar setinde ({len(sorular)} soru): doğru cevap {dogru}/{n_cev}, doğru red {dogru_red}/{n_red}, "
+                    f"yanlış cevaplardan işaretlenen {yakalanan}/{n_yanlis}, doğrulardan gereksiz işaret {gereksiz:.0%}")
+    satirlar.append("En iyi 5 aday (skor, anlam, karışım, eşik, doğru, doğru red):")
+    for anahtar, a_, w_, e_, d_, r_, *_ in adaylar[:5]:
+        satirlar.append(f"  {-anahtar[0]:.3f}  anlam={a_}  karışım={w_}  eşik={e_}  doğru={d_}  red={r_}")
+    secim = {"agirliklar": {"anlam": a}, "karisim": w, "cevap_esigi": esik, "uyum_esigi": uyum,
+             "ayar_seti": {"soru": len(sorular), "dogru_cevap": dogru, "cevaplanabilir": n_cev,
+                           "dogru_red": dogru_red, "cevapsiz": n_red}}
+    return secim, satirlar
+
+
+def anlam_ayari(gomucu, yaz: bool) -> None:
+    if gomucu is None:
+        print("Embedding modeli yüklenemedi: 'anlam' profili seçilemez. Kelime profili taraması:\n")
+        return ayar(None)
+    secim, satirlar = anlam_profili_sec(gomucu, AYAR_SETI)
+    print("\n".join(satirlar))
+    if yaz:
+        from app.rag.vektor import VARSAYILAN_MODEL
+
+        veri = {"aciklama": "Üçüncü sürüm ayarları. eval/fde_degerlendir.py --ayar --yaz tarafından ayar setinde "
+                            "(geliştirme + v1 + v2) önceden yazılmış kuralla seçildi; doğrulama v3'e bakılmadı.",
+                "model": VARSAYILAN_MODEL, "tarih": date.today().isoformat(), "anlam": secim}
+        siralayici.AYAR_DOSYASI.write_text(json.dumps(veri, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"\nYazıldı -> {siralayici.AYAR_DOSYASI}")
 
 
 def _asistan_tablosu(sonuclar: dict[str, dict]) -> list[str]:
@@ -201,11 +296,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--ayar", action="store_true", help="ayar setinde (geliştirme + v1) ağırlık/eşik taraması")
     ap.add_argument("--saglayici", default="cevrimdisi", help="cevrimdisi | openai | anthropic | ollama | gateway")
+    ap.add_argument("--yaz", action="store_true", help="--ayar ile: seçilen anlam profilini ayarlar.json'a yaz")
+    ap.add_argument("--pilot", type=Path, help="etiketli pilot CSV'si (eval/fde_pilot.py); raporda ilk set olur")
     ap.add_argument("--embedding-yok", action="store_true", help="embedding modelini hiç deneme (BM25)")
     args = ap.parse_args()
     gomucu = None if args.embedding_yok else _gomucu()
     if args.ayar:
-        return ayar(gomucu)
+        return anlam_ayari(gomucu, args.yaz)
 
     model = saglayici_modulu.sec(args.saglayici)
     kurumsal, naif, kisitli, rapor = kurulumlar(gomucu)
@@ -214,29 +311,40 @@ def main() -> None:
         "# FDE Vakası Değerlendirme Raporu: Pusula Lojistik Bilgi Asistanı\n",
         f"İlk aşama arama: **{ilk}**. Cevap: **{getattr(model, 'ad', 'alıntı modu (modelsiz)')}"
         f"{' / ' + model.model if model else ''}**.\n",
-        f"İkinci sürüm ayarları: yeniden sıralama {AGIRLIKLAR}, cevap eşiği {CEVAP_ESIGI}, uyum uyarısı eşiği "
-        f"{UYUM_ESIGI}; ayar setinde (geliştirme + v1, {len(AYAR_SETI)} soru) seçildi. İlk sürüm: sözlüksüz, "
-        f"eşik {ILK_SURUM_ESIGI}, uyum uyarısı yok.\n",
+        f"İkinci sürüm (kelime profili): {KELIME_PROFILI}; ayar setinde (geliştirme + v1, {len(AYAR_SETI_V2)} soru) "
+        f"seçildi. İlk sürüm: sözlüksüz, eşik {ILK_SURUM_ESIGI}, uyum uyarısı yok.\n",
+        (f"Üçüncü sürüm (anlam profili, ayarlar.json): {profil(True)}; ayar setinde (geliştirme + v1 + v2, "
+         f"{len(AYAR_SETI)} soru) otomatik seçildi.\n" if gomucu and profil(True) is not KELIME_PROFILI else
+         "Üçüncü sürüm ölçülmedi: embedding modeli yok ya da ayarlar.json'da 'anlam' profili seçilmemiş "
+         "(python -m eval.fde_degerlendir --ayar --yaz).\n"),
         f"Dizin: {rapor.parca_sayisi} parça, {len(rapor.alinan)} belge. Dizine alınmayan: "
         f"arşiv {rapor.arsiv}, katalog dışı {rapor.katalog_disi}.\n",
     ]
     tum_notlar = {}
-    setler = [("Doğrulama v2", DOGRULAMA_V2), ("Doğrulama v1 (ayar setine dönüştü, iyimser)", DOGRULAMA),
-              ("Geliştirme (ayar seti, iyimser)", GELISTIRME)]
+    setler = [("Doğrulama v3", DOGRULAMA_V3), ("Doğrulama v2 (üçüncü sürümde ayar seti)", DOGRULAMA_V2),
+              ("Doğrulama v1 (ayar seti, iyimser)", DOGRULAMA), ("Geliştirme (ayar seti, iyimser)", GELISTIRME)]
+    if args.pilot:
+        from .fde_pilot import etiketli_set
+
+        setler.insert(0, (f"Pilot soruları ({args.pilot.name})", etiketli_set(args.pilot)))
     for set_adi, sorular in setler:
         n_cevap = sum(bool(o["altin"]) for o in sorular)
         kurulum = asistanlar(kurumsal, naif, gomucu)
         satirlar += [f"## {set_adi}: {len(sorular)} soru ({n_cevap} cevaplanabilir)\n",
                      "### Arama (cevaplanabilir sorular)\n",
                      "| Kurulum | Recall@1 | Recall@3 | MRR |", "|---|---|---|---|"]
-        for ad, asistan, sirala in [("Naif dizin", kurulum["Naif"], False),
-                                    ("Kurumsal dizin", kurulum["İlk sürüm"], False),
-                                    ("Kurumsal + yeniden sıralama (ilk sürüm)", kurulum["İlk sürüm"], True),
-                                    ("+ terim sözlüğü (ikinci sürüm)", kurulum["İkinci sürüm"], True)]:
+        aramalar = [("Naif dizin", kurulum["Naif"], False),
+                    ("Kurumsal dizin", kurulum["İlk sürüm"], False),
+                    ("Kurumsal + yeniden sıralama (ilk sürüm)", kurulum["İlk sürüm"], True),
+                    ("+ terim sözlüğü (ikinci sürüm)", kurulum["İkinci sürüm"], True)]
+        if "Üçüncü sürüm" in kurulum:
+            aramalar.append(("+ anlam benzerliği (üçüncü sürüm)", kurulum["Üçüncü sürüm"], True))
+        son = aramalar[-1][1]
+        for ad, asistan, sirala in aramalar:
             m, kayip = arama_olc(asistan, sorular, sirala)
             satirlar.append(f"| {ad} | {m['R@1']:.0%} | {m['R@3']:.0%} | {m['MRR']:.2f} |")
-            if asistan is kurulum["İkinci sürüm"]:
-                tum_notlar[f"{set_adi}: ilk sırada gelmeyenler (ikinci sürüm)"] = kayip
+            if asistan is son and sirala:
+                tum_notlar[f"{set_adi}: ilk sırada gelmeyenler (son sürüm)"] = kayip
 
         satirlar += ["\n### Asistan (uçtan uca)\n"]
         sonuclar = {}

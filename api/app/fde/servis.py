@@ -12,11 +12,12 @@ YOKTUR, servis şirket ağı dışına bu hâliyle açılmamalıdır (bkz. fde-v
 from __future__ import annotations
 
 import logging
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from . import pilot
 from .asistan import sozluk, varsayilan
 from .katalog import ROLLER, katalog, yukle
 
@@ -40,9 +41,32 @@ def _rol(x_rol: str | None) -> str:
     return rol
 
 
+class OyIstegi(BaseModel):
+    kayit_no: str = Field(..., min_length=6, max_length=32)
+    oy: Literal["iyi", "kotu"]
+    aciklama: str = Field("", max_length=500)
+
+
 @app.post("/sor")
 def sor(istek: SoruIstegi, x_rol: str | None = Header(None, description="SSO vekilinin yazdığı rol")) -> dict[str, Any]:
-    return sozluk(varsayilan().sor(istek.soru, _rol(x_rol)))
+    cevap = varsayilan().sor(istek.soru, _rol(x_rol))
+    return {**sozluk(cevap), "kayit_no": pilot.cevap_kaydet(cevap)}
+
+
+@app.post("/geri-bildirim")
+def geri_bildirim(istek: OyIstegi) -> dict[str, str]:
+    """Kullanıcının bir cevaba 👍 (iyi) / 👎 (kotu) oyu. Açıklama maskelenerek kaydedilir."""
+    if not pilot.oy_kaydet(istek.kayit_no, istek.oy, istek.aciklama):
+        raise HTTPException(status_code=404, detail="Kayıt bulunamadı")
+    return {"durum": "kaydedildi"}
+
+
+@app.get("/pilot-ozet")
+def pilot_ozet(x_rol: str | None = Header(None)) -> dict[str, Any]:
+    """Pilot göstergeleri (soru sayısı, cevaplanma, olumsuz oy oranı). Yalnızca yönetim."""
+    if _rol(x_rol) != "yonetim":
+        raise HTTPException(status_code=403, detail="Pilot özeti yalnızca yönetim rolüne açık")
+    return pilot.ozet()
 
 
 @app.get("/belgeler")

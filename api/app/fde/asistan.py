@@ -4,7 +4,7 @@
    1. KVKK   : soru maskelenir (modele giden her metin gibi)
    2. yetki  : yalnızca rolün görebildiği parçalarla kurulmuş dizin kullanılır
    3. arama  : hibrit (BM25 ilk 5 harf + embedding, RRF); embedding yoksa BM25 -> ilk 10 aday
-   4. sırala : adaylar yeniden sıralanır, en iyi parçanın kapsaması = güven
+   4. sırala : adaylar yeniden sıralanır; güven = kelime kapsaması (+ embedding varsa anlam benzerliği)
    5. karar  : güven eşiğin altındaysa model ÇAĞRILMAZ, kullanıcı yönlendirilir
    6. cevap  : en iyi 3 parça numaralı kaynak olarak modele verilir (ya da alıntı modu)
    7. denetim: her cümle kaynağına dayanıyor mu, sayılar kaynakta var mı
@@ -31,7 +31,7 @@ from ..rag.vektor import Gomucu
 from . import saglayici as saglayici_modulu
 from .denetim import cumleler, denetle
 from .katalog import KParca, gorunur, yukle
-from .siralayici import ADAY_SAYISI, CEVAP_ESIGI, UYUM_ESIGI, KapsamaSiralayici, olustur
+from .siralayici import ADAY_SAYISI, KapsamaSiralayici, olustur, profil
 from .terimler import Sozluk
 from .terimler import yukle as sozluk_yukle
 
@@ -63,6 +63,7 @@ class Cevap:
     sure_ms: dict[str, int] = field(default_factory=dict)
     iz: list[dict[str, Any]] = field(default_factory=list)
     maskelenen: dict[str, int] = field(default_factory=dict)
+    soru_maskeli: str = ""  # pilot kaydına yalnızca bu yazılır
 
 
 def _atif(cumle: str, n: int) -> str:
@@ -93,18 +94,25 @@ def alinti(soru: str, parca: KParca, idf: dict[str, float]) -> str:
 class Asistan:
     def __init__(self, parcalar: list[KParca], gomucu: Gomucu | None = None,
                  siralayici: str | None = None, yontem: str = "hibrit-on5",
-                 baglam: int = 3, esik: float = CEVAP_ESIGI, uyum_esigi: float = UYUM_ESIGI,
-                 sozluk: Sozluk | None = None, agirliklar: dict[str, float] | None = None) -> None:
+                 baglam: int = 3, esik: float | None = None, uyum_esigi: float | None = None,
+                 sozluk: Sozluk | None = None, agirliklar: dict[str, float] | None = None,
+                 karisim: float | None = None, ayar: dict | None = None) -> None:
+        """Verilmeyen ayarlar profilden gelir: embedding varsa 'anlam', yoksa 'kelime' (siralayici.profil)."""
         self.parcalar, self.gomucu, self.yontem = parcalar, gomucu, yontem
-        self.siralayici_adi, self.baglam, self.esik, self.uyum_esigi = siralayici, baglam, esik, uyum_esigi
+        self.ayar = ayar or profil(gomucu is not None)
+        self.siralayici_adi, self.baglam = siralayici, baglam
+        self.esik = self.ayar["cevap_esigi"] if esik is None else esik
+        self.uyum_esigi = self.ayar["uyum_esigi"] if uyum_esigi is None else uyum_esigi
+        self.agirliklar = self.ayar["agirliklar"] if agirliklar is None else agirliklar
+        self.karisim = self.ayar["karisim"] if karisim is None else karisim
         self.sozluk = sozluk if sozluk is not None else sozluk_yukle()
-        self.agirliklar = agirliklar
         self._dizinler: dict[str, tuple[Arama, KapsamaSiralayici]] = {}
 
     def dizin(self, rol: str) -> tuple[Arama, KapsamaSiralayici]:
         if rol not in self._dizinler:
             arama = Arama(gorunur(self.parcalar, rol), self.gomucu)
-            self._dizinler[rol] = (arama, olustur(arama, self.siralayici_adi, self.sozluk, self.agirliklar))
+            self._dizinler[rol] = (arama, olustur(arama, self.siralayici_adi, self.sozluk, self.agirliklar,
+                                                   self.karisim))
         return self._dizinler[rol]
 
     def getir(self, soru: str, rol: str, yeniden_sirala: bool = True):
@@ -126,9 +134,10 @@ class Asistan:
 
         arama, puanlar = self.getir(soru, rol)  # arama yerelde: gerçek metinle yapılabilir
         t_arama = time.perf_counter()
-        guven = puanlar[0].kapsama if puanlar else 0.0
+        guven = puanlar[0].guven if puanlar else 0.0
         iz = [{"kimlik": arama.parcalar[p.indeks].kimlik, "skor": round(p.skor, 3),
-               "kapsama": round(p.kapsama, 3)} for p in puanlar[:5]]
+               "kapsama": round(p.kapsama, 3),
+               "benzerlik": None if p.benzerlik is None else round(p.benzerlik, 3)} for p in puanlar[:5]]
         sonuc = Cevap(YONLENDIRME, False, rol, round(guven, 3), iz=iz,
                       saglayici=getattr(model, "ad", "cevrimdisi"))
 
@@ -157,6 +166,7 @@ class Asistan:
         sonuc.sure_ms = {"arama": int((t_arama - t0) * 1000), "cevap": int((t_son - t_arama) * 1000),
                          "toplam": int((t_son - t0) * 1000)}
         sonuc.maskelenen = dict(kalkan.istatistik)
+        sonuc.soru_maskeli = maskeli_soru
         kayit.info(json.dumps({  # gözlemlenebilirlik: maskeli soru, karar, kaynaklar, süre
             "soru": maskeli_soru, "rol": rol, "cevaplandi": sonuc.cevaplandi, "guven": sonuc.guven,
             "kaynaklar": [k["kimlik"] for k in sonuc.kaynaklar if k["atif"]],

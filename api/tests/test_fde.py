@@ -262,3 +262,121 @@ def test_orta_guven_bandi_isaretler(kurumsal):
     assert c.cevaplandi and c.kontrol_gerekli and "Düşük güven" in c.uyarilar[-1]
     temiz = Asistan(kurumsal[0], None, uyum_esigi=0).sor("Babalık izni kaç gün?", "calisan", saglayici=None)
     assert not temiz.kontrol_gerekli
+
+
+# ---------------------------------------------------------------- üçüncü sürüm: anlam benzerliği
+def _sahte_gomucu(metinler):
+    """Harf sıklığı vektörü: anlam taşımaz ama embedding yolunu uçtan uca test eder."""
+    import numpy as np
+
+    v = np.array([[m.lower().count(h) for h in "abcçdefgğhıijklmnoöprsştuüvyz"] for m in metinler], float)
+    return v / np.clip(np.linalg.norm(v, axis=1, keepdims=True), 1e-12, None)
+
+
+@pytest.fixture
+def sahte_embedding(monkeypatch):
+    import app.rag.arama as arama_modulu
+
+    monkeypatch.setattr(arama_modulu, "onbellekli", lambda g, metinler, ad: g(metinler))  # diske yazma
+    return _sahte_gomucu
+
+
+def test_guven_kapsama_ve_benzerligi_karistirir(kurumsal, sahte_embedding):
+    ayar = {"agirliklar": {"kapsama": 1.0, "baslik": 0.25, "ilk_sira": 0.3, "anlam": 0.5},
+            "karisim": 0.5, "cevap_esigi": 0.35, "uyum_esigi": 0.45}
+    arama, puanlar = Asistan(kurumsal[0], sahte_embedding, ayar=ayar).getir("Babalık izni kaç gün?", "calisan")
+    for p in puanlar:
+        assert p.benzerlik is not None and -1 <= p.benzerlik <= 1
+        assert p.guven == pytest.approx(0.5 * p.kapsama + 0.5 * p.benzerlik)
+
+
+def test_embedding_yokken_guven_kapsamadir(asistan):
+    _, puanlar = asistan.getir("Babalık izni kaç gün?", "calisan")
+    assert all(p.benzerlik is None and p.guven == p.kapsama for p in puanlar)
+
+
+def test_profil_secimi(tmp_path):
+    import json
+
+    from app.fde.siralayici import KELIME_PROFILI, profil
+
+    dosya = tmp_path / "ayarlar.json"
+    assert profil(True, dosya) is KELIME_PROFILI  # dosya yok
+    dosya.write_text(json.dumps({"anlam": {"agirliklar": {"anlam": 1.0}, "karisim": 0.25,
+                                           "cevap_esigi": 0.5, "uyum_esigi": 0.6}}))
+    secilen = profil(True, dosya)
+    assert secilen["karisim"] == 0.25 and secilen["agirliklar"]["anlam"] == 1.0
+    assert secilen["agirliklar"]["baslik"] == KELIME_PROFILI["agirliklar"]["baslik"]  # eksikler kelimeden
+    assert profil(False, dosya) is KELIME_PROFILI  # embedding yoksa dosya ne derse desin kelime
+
+
+def test_otomatik_anlam_ayari_ayar_setiyle_calisir_ve_yazar(sahte_embedding, tmp_path, monkeypatch):
+    import json
+
+    from app.fde import siralayici
+    from eval import fde_degerlendir as d
+
+    sorular = d.GELISTIRME[:6] + [o for o in d.GELISTIRME if not o["altin"]][:3]
+    secim, satirlar = d.anlam_profili_sec(sahte_embedding, sorular)
+    assert set(secim) >= {"agirliklar", "karisim", "cevap_esigi", "uyum_esigi", "ayar_seti"}
+    assert secim["cevap_esigi"] <= secim["uyum_esigi"] and "Seçilen" in satirlar[0]
+
+    monkeypatch.setattr(siralayici, "AYAR_DOSYASI", tmp_path / "ayarlar.json")
+    monkeypatch.setattr(d, "AYAR_SETI", sorular)
+    d.anlam_ayari(sahte_embedding, yaz=True)
+    yazilan = json.loads((tmp_path / "ayarlar.json").read_text())
+    assert yazilan["anlam"]["cevap_esigi"] == secim["cevap_esigi"] and "v3" in yazilan["aciklama"]
+    assert siralayici.profil(True)["karisim"] == secim["karisim"]
+
+
+def test_v3_seti_ayar_setinde_yok():
+    from eval import fde_degerlendir as d
+
+    v3 = {(o["soru"], o["rol"]) for o in d.DOGRULAMA_V3}
+    assert not v3 & {(o["soru"], o["rol"]) for o in d.AYAR_SETI}
+
+
+# ---------------------------------------------------------------- pilot geri bildirim döngüsü
+def test_pilot_dongusu(monkeypatch, tmp_path, kurumsal):
+    from app.fde import pilot
+    from app.fde.servis import app
+    from eval import fde_pilot
+
+    monkeypatch.setenv("FDE_KAYIT_DIZINI", str(tmp_path / "kayit"))
+    monkeypatch.setattr("app.fde.servis.varsayilan", lambda: Asistan(kurumsal[0], None))
+    istemci = TestClient(app)
+
+    iyi = istemci.post("/sor", json={"soru": "Babalık izni kaç gün?"}).json()
+    yok = istemci.post("/sor", json={"soru": "TC 10000000146, kreş desteği var mı?"}).json()
+    assert iyi["cevaplandi"] and not yok["cevaplandi"] and yok["kayit_no"]
+
+    assert istemci.post("/geri-bildirim", json={"kayit_no": iyi["kayit_no"], "oy": "kotu",
+                                                "aciklama": "Telefonum 0532 123 45 67, yanlış bölüm"}).status_code == 200
+    assert istemci.post("/geri-bildirim", json={"kayit_no": "olmayan-kayit", "oy": "iyi"}).status_code == 404
+    assert istemci.post("/geri-bildirim", json={"kayit_no": iyi["kayit_no"], "oy": "belki"}).status_code == 422
+    assert istemci.get("/pilot-ozet").status_code == 403
+    ozet = istemci.get("/pilot-ozet", headers={"X-Rol": "yonetim"}).json()
+    assert ozet["soru"] == 2 and ozet["cevaplanan_oran"] == 0.5 and ozet["olumsuz_oy_oran"] == 1.0
+
+    ham = "\n".join(p.read_text() for p in (tmp_path / "kayit").glob("*.jsonl"))
+    assert "10000000146" not in ham and "0532 123 45 67" not in ham  # kayıtta kişisel veri yok
+
+    adaylar = {a["soru"]: a for a in pilot.adaylar()}
+    assert len(adaylar) == 2
+    assert "olumsuz_oy" in adaylar[iyi["soru_maskeli"]]["neden"]
+    assert "cevaplanamadi" in adaylar[yok["soru_maskeli"]]["neden"]
+
+    csv_yolu = tmp_path / "adaylar.csv"
+    assert fde_pilot.adaylari_yaz(csv_yolu) == 2
+    import csv
+
+    with csv_yolu.open(encoding="utf-8") as f:
+        satirlar = list(csv.DictReader(f))
+    hedef = next(r for r in satirlar if r["soru"] == iyi["soru_maskeli"])  # İK'nın etiketlediği satır
+    hedef.update(altin="ik/yillik-izin-2026::Mazeret izinleri", beklenen="5 gün", etiket="dogrudan")
+    with csv_yolu.open("w", encoding="utf-8", newline="") as f:
+        yazici = csv.DictWriter(f, fieldnames=list(satirlar[0]))
+        yazici.writeheader()
+        yazici.writerows(satirlar)
+    sorular = fde_pilot.etiketli_set(csv_yolu)
+    assert len(sorular) == 1 and sorular[0]["altin"] == ["ik/yillik-izin-2026::Mazeret izinleri"]

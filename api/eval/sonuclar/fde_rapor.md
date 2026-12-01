@@ -2,7 +2,7 @@
 
 İlk aşama arama: **BM25 ilk 5 harf (embedding yüklenemedi)**. Cevap: **alıntı modu (modelsiz)**.
 
-İkinci sürüm ayarları: yeniden sıralama {'kapsama': 1.0, 'baslik': 0.25, 'ilk_sira': 0.3}, cevap eşiği 0.35, uyum uyarısı eşiği 0.45; ayar setinde (geliştirme + v1, 58 soru) seçildi. İlk sürüm: sözlüksüz, eşik 0.35, uyum uyarısı yok.
+İkinci sürüm ayarları: yeniden sıralama {'kapsama': 1.0, 'baslik': 0.25, 'ilk_sira': 0.3, 'anlam': 0.0}, cevap eşiği 0.35, uyum uyarısı eşiği 0.45; ayar setinde (geliştirme + v1, 58 soru) seçildi. İlk sürüm: sözlüksüz, eşik 0.35, uyum uyarısı yok.
 
 Dizin: 46 parça, 10 belge. Dizine alınmayan: arşiv ['ik/yillik-izin-2023.md'], katalog dışı ['ortak/toplanti-notu-taslak.txt'].
 
