@@ -1,0 +1,20 @@
+{
+  "aciklama": "Üçüncü sürüm ayarları. eval/fde_degerlendir.py --ayar --yaz tarafından ayar setinde (geliştirme + v1 + v2) önceden yazılmış kuralla seçildi; doğrulama v3'e bakılmadı.",
+  "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+  "tarih": "2026-12-01",
+  "anlam": {
+    "agirliklar": {
+      "anlam": 0.0
+    },
+    "karisim": 0.5,
+    "cevap_esigi": 0.4,
+    "uyum_esigi": 0.4,
+    "ayar_seti": {
+      "soru": 94,
+      "dogru_cevap": 66,
+      "cevaplanabilir": 76,
+      "dogru_red": 18,
+      "cevapsiz": 18
+    }
+  }
+}
