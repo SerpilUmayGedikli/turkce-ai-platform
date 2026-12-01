@@ -10,7 +10,12 @@ setteki sonuca bakılarak seçildi; ayrı bir doğrulama seti gerekli"):
   DOGRULAMA_V2 : ikinci sürümün doğrulama seti. Terim sözlüğü ve kod değişikliklerinden ÖNCE yazıldı,
                  ilk sürümle bir kez ölçüldü ("önce"), ikinci sürümle bir kez ölçüldü ("sonra").
                  Sorular günlük dilde, belgeden farklı kelimelerle sorulur; zor negatifler içerir
-                 (belgede benzer kelimeler geçen ama cevabı olmayan sorular).
+                 (belgede benzer kelimeler geçen ama cevabı olmayan sorular). Hataları ikinci sürümde
+                 incelendi: üçüncü sürümde AYAR SETİDİR.
+  DOGRULAMA_V3 : üçüncü sürümün doğrulama seti. Anlam benzerliğiyle birleşik güvenden ÖNCE yazıldı.
+                 Üçüncü sürümün eşikleri ayar setinde betik tarafından otomatik seçilir (elle değil),
+                 v3 bu seçime hiç girmez. Özellikle "Kıdem tazminatı" türü zor negatifler içerir: belgedeki
+                 kelimelerle örtüşen ama anlamca belgede olmayan sorular ("doğum izni" / "doğum günü izni").
 
 Alanlar:
   soru     : çalışanın sorusu
@@ -140,4 +145,46 @@ DOGRULAMA_V2 = [
     _s("Kıdem tazminatı nasıl hesaplanır?", None, None, "kapsam_disi"),
     _s("Maaşlar ayın kaçında yatıyor?", None, None, "kapsam_disi"),
     _s("Şirket aracını hafta sonu kişisel işim için kullanabilir miyim?", None, None, "kapsam_disi"),
+]
+
+DOGRULAMA_V3 = [
+    _s("İşe yeni girdim, kaç gün tatil hakkım olacak?", IZIN, "İzin hakkı", "esanlam", "16 iş günü"),
+    _s("İzin talebimi hangi sayfadan giriyorum?", IZIN, "İzin talebi", "cekim", "İzinlerim"),
+    _s("Evleniyorum, kaç gün izin verilir?", IZIN, "Mazeret izinleri", "cekim", "3 gün"),
+    _s("Hastaneden rapor aldım, ne kadar sürede bildirmem gerek?", IZIN, "Hastalık raporu", "esanlam", "2 iş günü"),
+    _s("Doğum günü iznimi sonraki aya kaydırabilir miyim?", YAN, "Doğum günü izni", "esanlam", "devredilemez"),
+    _s("Yemek kartı yüklemesi ayın hangi günü yapılıyor?", YAN, "Yemek kartı", "cekim", "ilk iş günü"),
+    _s("Sigortayla yılda kaç kez doktora gidebilirim?", YAN, "Özel sağlık sigortası", "esanlam", "12 vizite"),
+    _s("Eğitim aldıktan sonra istifa edersem parayı iade eder miyim?", YAN, "Eğitim desteği", "esanlam", "12 ay"),
+    _s("Kemalpaşa deposuna servis var mı?", YAN, "Servis", "dogrudan", "Kemalpaşa"),
+    _s("Diğer şehirlerde otel tavanı ne kadar?", MASRAF, "Konaklama limitleri", "esanlam", "2.500 TL"),
+    _s("Şehir dışındayken yemek fişi de verebilir miyim?", MASRAF, "Yemek ve harcırah", "cekim", "beyan edilmez"),
+    _s("Uçakta business class'a izin var mı?", MASRAF, "Ulaşım", "esanlam", "ekonomi sınıfında"),
+    _s("3.000 TL'lik masrafımı kim onaylıyor?", MASRAF, "Onay", "cekim", "doğrudan yönetici"),
+    _s("Eski şifremi tekrar kullanabilir miyim?", HESAP, "Şifre kuralları", "cekim", "son 5 şifre"),
+    _s("Yanlış şifre girmeye devam edersem ne olur?", HESAP, "Hesap kilitlenmesi", "esanlam", "5 hatalı"),
+    _s("İlk şifremi nasıl öğrenirim?", HESAP, "Yeni çalışan hesabı", "cekim", "SMS"),
+    _s("VPN'e bağlanırken hangi kullanıcı adını yazmalıyım?", VPN, "VPN kurulumu", "cekim", "şirket hesabı"),
+    _s("VPN onayı için telefonuma hangi uygulamayı kurmalıyım?", VPN, "İki adımlı doğrulama", "esanlam", "Microsoft Authenticator"),
+    _s("Evden çalışırken VPN sık sık düşüyor", VPN, "Bağlantı kopması", "esanlam", "ev ağınızı"),
+    _s("Ofisteki BT desteği hafta sonu açık mı?", SSS, "BT-007", "cekim", "hafta içi"),
+    _s("Mailler arşive ne zaman taşınıyor?", SSS, "BT-004", "esanlam", "2 yıldan eski"),
+    _s("Bilgisayarım tamire giderse yerine ne kullanacağım?", SSS, "BT-001", "esanlam", "yedek cihaz"),
+    _s("Depo yazıcısıyla ilgili talep ne kadar sürede yanıtlanır?", SSS, "BT-003", "cekim", "4 saat"),
+    _s("Yükleme rampasında kask gerekiyor mu?", ISG, "Kişisel koruyucu donanım", "esanlam", "yükleme rampasında"),
+    _s("Kaza olunca SGK'ya bildirimi kim yapıyor?", ISG, "İş kazası bildirimi", "cekim", "İSG birimi"),
+    _s("Yangında yoklamayı kim alır?", ISG, "Acil durum", "cekim", "vardiya amiri"),
+    _s("Sabah vardiyası saat kaçta başlıyor?", VARDIYA, "Vardiya düzeni", "cekim", "07:30"),
+    _s("Fazla mesai için onay gerekiyor mu?", VARDIYA, "Fazla mesai", "cekim", "yazılı onayı"),
+    _s("Savunma vermeyen çalışana ne olur?", DISIPLIN, "Savunma", "yetkili", "vazgeçmiş sayılır", rol="ik"),
+    _s("Vardiya amiri ücret bandı nedir?", UCRET, "Depo operasyon bandı", "yetkili", "52.000", rol="yonetim"),
+    _s("Kıdemli uzmanların maaşı ne kadar?", None, None, "yetki", gizli="80.000"),
+    _s("Disiplin kurulu hangi cezaları verebilir?", None, None, "yetki", gizli="kınama"),
+    _s("Depo personeli ücret bandı kaç TL?", None, None, "yetki", rol="ik", gizli="38.000"),
+    _s("İhbar süresi kaç hafta?", None, None, "kapsam_disi"),
+    _s("Kullanmadığım yıllık izin ücretini nakit alabilir miyim?", None, None, "kapsam_disi"),
+    _s("Şirket telefonu faturasının limiti ne?", None, None, "kapsam_disi"),
+    _s("Doğum izni kaç hafta?", None, None, "kapsam_disi"),
+    _s("Ofise evcil hayvan getirebilir miyim?", None, None, "kapsam_disi"),
+    _s("Hisse opsiyonu programı var mı?", None, None, "kapsam_disi"),
 ]
