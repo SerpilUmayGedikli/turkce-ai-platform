@@ -40,7 +40,7 @@
 > score is a direction, not a decision. The fabrication check is not complete: in my own tests it missed an
 > invented project, so I still compare the output with the original CV line by line.
 >
-> **Tests:** 36 pytest tests for the CV app (161 in the whole repository).
+> **Tests:** 36 pytest tests for the CV app (167 in the whole repository).
 >
 > **How it was built:** I built it with AI coding assistants (mainly Claude Code). I defined the features,
 > reviewed and tested the generated code, and used the app for my own job applications.
@@ -285,34 +285,34 @@ soru + rol (SSO başlığı)
 Belgeler dört biçimde geliyor (wiki Markdown, Word'den kopyalanmış düz metin, gürültülü HTML, destek
 sistemi CSV'si) ve aynı konunun eski sürümü yeni sürümle yan yana duruyor.
 
-### Sonuçlar ([tam rapor](api/eval/sonuclar/fde_rapor.md)): doğrulama v2, 36 soru
+### Sonuçlar ([tam rapor](api/eval/sonuclar/fde_rapor.md))
 
 | Ölçü | Naif kurulum | İlk sürüm | İkinci sürüm (+ terim sözlüğü) |
 |---|---|---|---|
-| Doğru cevap | 59% | 62% | **76%** |
-| Yanlış red | 28% | 28% | **21%** |
-| Yetkisiz / kapsam dışı soruyu yönlendirme | 57% | 71% | 71% |
-| Yetki sızıntısı | 2 | **0** | **0** |
-| Eski ya da onaysız belgeden alıntı | 3 | **0** | **0** |
-| Yanlış cevaplardan "kontrol gerekli" işaretlenen | 0/7 | 0/5 | **2/3** |
+| **v3** (39 soru, hiçbir ayara girmedi): doğru cevap | 70% | 67% | 70% |
+| v3: yanlış red | 30% | 33% | 27% |
+| v3: yetkisiz / kapsam dışı soruyu yönlendirme | 33% | 56% | 67% |
+| v3: yetki sızıntısı | 3 | **0** | **0** |
+| v2 (36 soru, hataları sözlük yazılırken görüldü): doğru cevap | 59% | 62% | 76% |
 
-*Naif kurulum: klasördeki her dosya, herkese açık tek dizin. v2 soruları günlük dille, belgeden farklı
+*Naif kurulum: klasördeki her dosya, herkese açık tek dizin. Sorular günlük dille, belgeden farklı
 kelimelerle sorulur. Alıntı modunda, BM25 ile ölçüldü.*
 
 **Bulgular:**
 - Sızıntıyı ve eski belge sorununu sıfırlayan şey **veri yönetişimi** oldu (katalog, sürüm, yetki), model
-  tarafındaki numaralar değil: yeniden sıralama tek başına MRR'yi 0.92'den 0.93'e çıkardı.
-- İlk sürümün hataları eş anlamlı sorulardı ("laptop" ≠ "dizüstü bilgisayar"). 70 gruplu bir **müşteri
-  terim sözlüğü** v2'de Recall@1'i %83'ten %93'e, doğru cevabı %62'den %76'ya çıkardı.
-- Kelime tabanlı yöntemin tavanı göründü: "Kıdem tazminatı nasıl hesaplanır?" sorusu, belgede "kıdem"
-  geçtiği için yüksek güvenle izin kuralıyla cevaplandı. Anlam ölçülmeden güven güvenilir değil.
-- Karar: pilot için hazır, şirket geneli için değil (doğru cevap, yanlış red ve yönlendirme hedeflerin altında).
+  tarafındaki numaralar değil.
+- **Elle yazılan terim sözlüğü aşırı uyum yaptı:** hataları görülen v2'de doğru cevabı +14 puan artırdı,
+  temiz v3'te yalnızca +3 puan. Hatalara bakarak kural eklemek ölçümü sessizce şişirir; bu yüzden her
+  sürüm, kodundan önce yazılıp ayrı commit'lenen yeni bir doğrulama setiyle ölçüldü.
+- Kelime tabanlı yöntemin tavanı göründü: "Kıdem tazminatı nasıl hesaplanır?" belgede "kıdem" geçtiği için
+  yüksek güvenle izin kuralıyla cevaplandı.
+- **Üçüncü sürüm** güvene embedding benzerliğini katıyor; ayarlarını betik ayar setinde önceden yazılmış
+  kuralla seçiyor ve pilotta çalışan sorularını (maskeli) toplayıp etiketlenecek bir doğrulama setine
+  çeviriyor. Kodlandı ve testli; embedding modeli geliştirme ortamında indirilemediği için **ölçülmedi**.
+- Karar: pilot için hazır, şirket geneli için değil.
 
-**Dürüstlük notları:** Ayarlar ayar setinde (geliştirme 25 + v1 33 soru) seçildi. v1, ilk sürümün doğrulama
-setiydi (%81 doğru cevap); hataları incelendikten sonra ayar setine katıldı. v2 ikinci sürümden önce yazıldı,
-ama terim sözlüğü yazılırken v2'nin ilk sürüm hataları görülmüştü: ikinci sürümün v2 sonucu iyimserdir.
-Sorular ve belgeler aynı kişi tarafından yazıldı. Embedding, çapraz kodlayıcı ve model modu ölçülmedi
-(geliştirme ortamında model indirilemedi); betik bunlar varsa kendiliğinden kullanır.
+**Dürüstlük notları:** v1 ve v2, sonraki sürümlerde ayar setine dönüştü; sonuçları iyimserdir. v3 üçüncü
+sürümün kodundan önce yazıldı. Sorular ve belgeler aynı kişi tarafından yazıldı. Model modu ölçülmedi.
 
 ```bash
 cd api && python -m app.fde "Yarım gün izin kullanabiliyor muyuz?"     # komut satırı
@@ -401,7 +401,8 @@ cd api && python -m app.cv app/cv/ornekler/ornek_cv.txt app/cv/ornekler/ornek_il
 - [ ] **RAG v2:** Ayrı doğrulama seti, gerçek kullanıcı soruları, reranker, cevap doğruluğu (faithfulness)
 - [x] **FDE vakası:** Pusula Lojistik bilgi asistanı: 4 biçimde belge, sürüm ve yetki kuralları, reranker, cevap denetimi, ayrı doğrulama seti, servis + Docker, müşteri belgeleri
 - [x] **FDE v2:** Müşteri terim sözlüğü, orta güven uyarısı, ikinci doğrulama seti (v2'de doğru cevap %62 → %76)
-- [ ] **FDE v3:** Güvene embedding benzerliği, model modunda ölçüm, pilot sorularından yeni doğrulama seti
+- [x] **FDE v3 (kod):** Güvene embedding benzerliği, otomatik ayar seçimi, pilot geri bildirim kaydı, doğrulama v3
+- [ ] **FDE v3 (ölçüm):** Embedding modeliyle `--ayar --yaz` + v3 raporu; model modunda ölçüm
 - [x] **Canlı demo:** Gradio (SQL + belge + KVKK tek sayfada), Hugging Face Spaces paketi
 - [x] **CV uyarlayıcı v1:** Yerel uyum skoru + KVKK'lı LLM yeniden yazım + uydurma denetimi, DOCX/PDF
 - [ ] **CV v2:** Etiketli ilan-CV çiftleriyle eşik ayarı, sözlük dışı beceri çıkarımı, ön yazı (cover letter)

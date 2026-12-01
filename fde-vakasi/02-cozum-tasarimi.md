@@ -69,6 +69,19 @@ Güven 0.35 ile 0.45 arasındaysa cevap verilir ama "kontrol gerekli" uyarısı 
 reddeder ya da yanlış cevap verir; aradaki bant kullanıcıya kaynağa bakmasını söyler. Doğrulama v2'de yanlış
 cevapların 2/3'ünü, doğru cevapların %9'unu işaretledi.
 
+**11. Güven kelime örtüşmesine ek olarak anlamı da ölçer; ayarları betik seçer.** (üçüncü sürüm)
+"Kıdem tazminatı nasıl hesaplanır?" sorusu, belgede "kıdem" geçtiği için kelime örtüşmesiyle yüksek güven
+aldı. Güven artık kelime kapsaması ile embedding kosinüs benzerliğinin karışımı; embedding yoksa yalnızca
+kapsama (ikinci sürümle aynı davranış). Karışım oranı, anlam ağırlığı ve eşikler `ayarlar.json`'da, müşteri
+başına tutulur ve `eval/fde_degerlendir.py --ayar --yaz` tarafından ayar setinde önceden yazılmış bir kuralla
+seçilir. Elle seçmemek, doğrulama setine bakarak ayar yapma riskini kaldırır.
+
+**12. Pilotun çıktısı bir veri seti.** (üçüncü sürüm)
+İkinci sürümün sözlüğü görülen hatalara bakarak yazıldı ve yeni sorulara az genellendi (v3: +3 puan). Gerçek
+soruları toplamak için her cevap maskeli olarak kayda düşer ve kayıt numarası alır; kullanıcı oyu
+`/geri-bildirim` ile eklenir; cevaplanamayan ve olumsuz oy alan sorular etiketlenip bir sonraki doğrulama seti
+olur. Kayıtta gerçek kişisel veri yoktur (soru ve açıklama KVKK Kalkanı'ndan geçer).
+
 ## Yeniden kullanılan parçalar
 
 | Platform parçası | Bu vakada |
@@ -84,3 +97,5 @@ cevapların 2/3'ünü, doğru cevapların %9'unu işaretledi.
   `python -m eval.fde_degerlendir` embedding varsa onu kullanır.
 - **Çapraz kodlayıcı (`FDE_CAPRAZ=1`):** kodu ve testi var, doğruluğu ölçülmedi.
 - **Model modu:** rapordaki cevaplar alıntı modunda. `--saglayici openai` vb. ile ayrı rapor üretilir.
+- **Üçüncü sürüm (anlam benzerliği):** kodu ve sahte embedding'le testleri var; gerçek modelle ölçülmedi.
+  Ölçüm protokolü: [03-canliya-gecis.md](03-canliya-gecis.md).

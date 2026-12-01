@@ -1,9 +1,47 @@
 # 03 · Canlıya Geçiş Raporu
 
 **Karar: pilot için hazır, şirket geneli için hazır değil.** Önerilen pilot: Gebze deposu + İK ekibi, 4 hafta.
-İkinci sürüm (terim sözlüğü + orta güven uyarısı) iki zayıf kriteri iyileştirdi ama hedeflere ulaşmadı.
+Pilotun asıl çıktısı veri: üçüncü sürümle birlikte gelen geri bildirim kaydı, gerçek çalışan sorularından bir
+sonraki doğrulama setini üretir.
 
-## Kriterler ve sonuçlar (doğrulama v2, 36 soru, alıntı modu, BM25)
+## En temiz ölçüm: doğrulama v3 (39 soru, hiçbir ayara girmedi)
+
+| Kriter | Hedef | İlk sürüm | İkinci sürüm | Üçüncü sürüm |
+|---|---|---|---|---|
+| Yetki sızıntısı | 0 | 0 | 0 (naif kurulumda 3) | ölçülmedi |
+| Eski / onaysız belgeden alıntı | 0 | 0 | 0 | ölçülmedi |
+| Yetkisiz / kapsam dışı soruyu yönlendirme | ≥ %90 | %56 (5/9) | %67 (6/9) | ölçülmedi |
+| Doğru cevap | ≥ %85 | %67 (20/30) | %70 (21/30) | ölçülmedi |
+| Yanlış red | ≤ %10 | %33 (10/30) | %27 (8/30) | ölçülmedi |
+| Yanlış cevaplardan "kontrol gerekli" işaretlenen | | 0/4 | 2/4 | ölçülmedi |
+| Doğru cevaplardan gereksiz işaretlenen | | 0/20 | 3/21 | ölçülmedi |
+
+**Bu tablonun dersi: terim sözlüğünün kazancı büyük ölçüde aşırı uyumdu.** v2'de ikinci sürüm doğru cevabı
+%62'den %76'ya çıkarmıştı (+14 puan); sözlük yazılırken hiç görülmemiş v3'te kazanç +3 puan, Recall@1 ise
+%83'ten %80'e düştü. Görülen hatalara bakarak elle eklenen eş anlamlar, o hataları düzeltti ama yeni sorulara
+pek genellenmedi. Sözlük yine de tutulmalı (ikinci sürüm v3'te ilk sürümden kötü değil, yönlendirmede ve
+yanlış redde biraz iyi), ama genişletmesi pilot verisiyle ve her seferinde yeni bir setle doğrulanarak yapılmalı.
+
+**Üçüncü sürüm (anlam benzerliği) kodlandı ama ölçülmedi:** bu oturumda embedding modeli indirilemedi (Hugging
+Face erişimi yok). Ölçüm protokolü aşağıda; ayarları betik seçtiği için ölçümü kim çalıştırırsa çalıştırsın
+v3'e bakılarak hiçbir ayar değişmez.
+
+### Üçüncü sürümü ölçmek (internete açık bir bilgisayarda, ~5 dakika)
+
+```bash
+git clone https://github.com/SerpilUmayGedikli/turkce-ai-platform && cd turkce-ai-platform
+git checkout fde-vakasi-pusula && pip install -r api/requirements.txt   # PR birleştiyse: main
+cd api
+python -m eval.fde_degerlendir --ayar --yaz   # model iner (~220 MB); 'anlam' profili ayar setinde seçilir
+python -m eval.fde_degerlendir                # rapor: v3'te dört kurulum yan yana
+git add data/fde/pusula/ayarlar.json eval/sonuclar/fde_rapor.md && git commit -m "FDE v3 ölçümü"
+```
+
+Seçim kuralı betikte yazılı (`anlam_profili_sec`): ayar setinde doğru cevap oranı + doğru red oranı en yüksek
+(anlam ağırlığı, karışım, cevap eşiği); uyum eşiği doğru cevapların en fazla %15'ini gereksiz işaretleyecek
+şekilde. Sonuç ne çıkarsa raporlanır.
+
+## İkinci sürümün ölçümü (doğrulama v2, 36 soru, alıntı modu, BM25)
 
 | Kriter | Hedef | İlk sürüm | İkinci sürüm | Durum |
 |---|---|---|---|---|
@@ -17,13 +55,15 @@
 
 Tam rapor: [api/eval/sonuclar/fde_rapor.md](../api/eval/sonuclar/fde_rapor.md).
 
-### İki doğrulama seti neden var?
+### Üç doğrulama seti neden var?
 
 - **v1 (33 soru)** ilk sürümün doğrulamasıydı: %81 doğru cevap, %15 yanlış red, %100 doğru yönlendirme.
   Hataları incelenip ikinci sürüm onlara bakılarak yapıldığı için v1 artık ayar setinin parçası.
 - **v2 (36 soru)** ikinci sürümden önce yazıldı. Günlük dille, belgeden farklı kelimelerle sorulur ve zor
   negatifler içerir ("Kıdem tazminatı nasıl hesaplanır?": belgede "kıdem" geçer ama cevap yoktur). Bu
   yüzden ilk sürüm v2'de v1'dekinden çok daha kötü (%62). Daha gerçekçi olan v2.
+- **v3 (39 soru)** üçüncü sürümün kodundan önce yazıldı ve ayrı bir commit'le kaydedildi. Üçüncü sürümün
+  ayarları betik tarafından ayar setinde (geliştirme + v1 + v2) seçilir; v3 hiçbir seçime girmez.
 - **v2'nin dürüstlük notu:** ilk sürümle v2 ölçülürken hata listesi ekrana yazdırıldı, yani terim sözlüğü
   yazılırken v2 hataları görülmüştü. Sözlük her belge bölümü için ayrı ayrı yazıldı, ama bazı girişler
   ("yanar", "öğleden sonra", "ehliyet", "yaralandım") v2 sorularıyla örtüşüyor. **İkinci sürümün v2 sonucu
@@ -53,14 +93,17 @@ Tam rapor: [api/eval/sonuclar/fde_rapor.md](../api/eval/sonuclar/fde_rapor.md).
 
 ## Şirket geneline çıkmadan önce
 
+0. **Üçüncü sürümü ölç** (yukarıdaki protokol). Kod hazır; tek eksik embedding modelinin indirilebildiği bir ortam.
 1. **Embedding'i aç ve yeniden ölç.** Ana RAG deneyinde hibrit, eş anlamlı sorularda Recall@5'i %67'den
    %83'e çıkarmıştı. Kalan hataların çoğu bu türden.
 2. **Güveni anlam benzerliğiyle birleştir.** "Kıdem tazminatı" gibi yüksek örtüşmeli ama alakasız sorular
    ancak böyle yakalanır. Eşikler ayar setinde yeniden seçilmeli, yeni bir doğrulama setiyle bir kez ölçülmeli.
 3. **Model modunda ölç** (müşterinin seçeceği sağlayıcıyla): doğru cevap, uyarı oranı, p95 süre. Modele
    "kaynak soruyu cevaplamıyorsa KAYNAKTA_YOK yaz" talimatı, alakasız bölümden cevap verilmesini azaltabilir.
-4. **Gerçek soruları topla.** Pilotta cevaplanamayan ve olumsuz oy alan sorular hem yeni doğrulama seti hem
-   de terim sözlüğünün kaynağı olur.
+4. **Gerçek soruları topla.** Üçüncü sürümde düzenek hazır: her cevap kayıt numarası alır, kullanıcı 👍/👎 verir
+   (`/geri-bildirim`), `python -m eval.fde_pilot adaylar` cevaplanamayan ve olumsuz oy alan soruları CSV'ye
+   döker, İK/BT doğru bölümü işaretler, `python -m eval.fde_degerlendir --pilot <csv>` bunları ölçer. Sözlük
+   eklemeleri de buradan gelmeli, hatalara bakılarak değil.
 
 ## Kurulum kontrol listesi
 
@@ -70,6 +113,8 @@ Tam rapor: [api/eval/sonuclar/fde_rapor.md](../api/eval/sonuclar/fde_rapor.md).
 - [ ] `/alim-raporu` ilk kurulumda belge sahipleriyle birlikte gözden geçirildi (eksik dosya yok)
 - [ ] Günlükler (maskeli soru, karar, kaynaklar, süre) merkezi kayda akıyor
 - [ ] "Kontrol gerekli" işaretli cevaplar arayüzde kullanıcıya görünür biçimde gösteriliyor
+- [ ] Arayüzde 👍/👎 düğmeleri `/geri-bildirim`'e bağlı; `FDE_KAYIT_DIZINI` kalıcı bir diske yönlendirildi
+- [ ] Haftalık: `/pilot-ozet` (yönetim) ve `python -m eval.fde_pilot adaylar` ile etiketleme toplantısı
 - [ ] Yönlendirme mesajındaki kanallar müşterinin gerçek kanallarıyla değiştirildi
 
 ## İşletim kılavuzu
