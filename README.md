@@ -5,6 +5,10 @@
 >    the result for invented claims. Details below.
 > 2. **Turkish AI Platform**: experiments for Turkish enterprise use cases: personal-data (KVKK) masking,
 >    Turkish Text-to-SQL, hybrid RAG and an LLM gateway. The rest of this README (in Turkish) covers it.
+> 3. **Forward Deployed Engineer case study** ([`fde-vakasi/`](fde-vakasi/README.md)): the platform deployed for a
+>    fictional logistics company: messy documents in four formats, version and role-based access rules applied
+>    before indexing, reranking, cited answers with a local faithfulness check, a held-out validation set, a
+>    FastAPI service, Docker, and the customer-facing documents (discovery brief, design, go-live report).
 >
 > ### CV Uyarlayıcı — LLM-based CV tailoring with a fabrication check
 >
@@ -36,7 +40,7 @@
 > score is a direction, not a decision. The fabrication check is not complete: in my own tests it missed an
 > invented project, so I still compare the output with the original CV line by line.
 >
-> **Tests:** 36 pytest tests for the CV app (131 in the whole repository).
+> **Tests:** 36 pytest tests for the CV app (156 in the whole repository).
 >
 > **How it was built:** I built it with AI coding assistants (mainly Claude Code). I defined the features,
 > reviewed and tested the generated code, and used the app for my own job applications.
@@ -261,6 +265,56 @@ setteki sonuca bakılarak seçildi; bu yüzden %94 iyimser bir tahmin. Ayrı bir
 cd api && python -m eval.rag_degerlendir     # API anahtarı gerekmez, model ilk seferde ~220 MB iner
 ```
 
+## FDE Vakası: Kurumsal Bilgi Asistanı
+
+Platformun parçalarını (hibrit RAG, KVKK Kalkanı, değiştirilebilir model) hayali bir müşteriye, Pusula
+Lojistik'e yerleştiren uçtan uca bir **Forward Deployed Engineer** vakası ([ayrıntılar](fde-vakasi/README.md)).
+Kod kadar müşteri belgesi de var: keşif brifi, çözüm tasarımı, canlıya geçiş raporu, ürün ekibine geri bildirim.
+
+```
+soru + rol (SSO başlığı)
+  1. KVKK     : soru ve kaynaklar modele gitmeden maskelenir
+  2. yetki    : her rol yalnızca görebildiği parçalarla kurulmuş dizinde arar (kısıtlı metin modele hiç gitmez)
+  3. sürüm    : katalogda arşiv olan ya da hiç olmayan belge dizine girmez (eski izin politikası, taslak not)
+  4. arama    : BM25 ilk 5 harf + embedding (RRF) -> ilk 10 aday
+  5. sıralama : yeniden sıralama + güven; güven eşiğin altındaysa model çağrılmaz, kullanıcı yönlendirilir
+  6. cevap    : OpenAI / Anthropic / Ollama / gateway ya da modelsiz alıntı modu, [n] kaynaklarıyla
+  7. denetim  : her cümle kaynağına dayanıyor mu, cevaptaki sayılar kaynakta var mı
+```
+
+Belgeler dört biçimde geliyor (wiki Markdown, Word'den kopyalanmış düz metin, gürültülü HTML, destek
+sistemi CSV'si) ve aynı konunun eski sürümü yeni sürümle yan yana duruyor.
+
+### Sonuçlar ([tam rapor](api/eval/sonuclar/fde_rapor.md)): doğrulama seti, 33 soru
+
+| Ölçü | Naif kurulum | Kurumsal kurulum |
+|---|---|---|
+| Doğru cevap | 70% | **81%** |
+| Yetkisiz / kapsam dışı soruyu yönlendirme | 50% | **100%** |
+| Yetki sızıntısı | 3 | **0** |
+| Eski ya da onaysız belgeden alıntı | 3 | **0** |
+| Yanlış red | 15% | 15% |
+
+*Naif kurulum: klasördeki her dosya, herkese açık tek dizin. Alıntı modunda, BM25 ile ölçüldü.*
+
+**Bulgular:**
+- Kazancın neredeyse tamamı **veri yönetişiminden** geldi (katalog, sürüm, yetki), model tarafından değil:
+  yeniden sıralama MRR'yi yalnızca 0.92'den 0.93'e çıkardı.
+- Kalan hataların hepsi eş anlamlı sorular ("laptop" ≠ "dizüstü bilgisayar"). Biri yanlış bölümden
+  cevaplandı ve **sadakat denetimi bunu yakalayamadı**: cevap kaynağına sadıktı, kaynağın kendisi yanlıştı.
+- Karar: pilot için hazır, şirket geneli için değil (doğru cevap %85, yanlış red %10 hedefinin gerisinde).
+
+**Dürüstlük notları:** Ağırlıklar ve "cevap yok" eşiği ayrı bir geliştirme setinde (25 soru) seçildi;
+doğrulama seti (33 soru) kod yazılmadan önce yazıldı ve bir kez çalıştırıldı. Sorular ve belgeler aynı kişi
+tarafından yazıldı. Embedding, çapraz kodlayıcı ve model modu bu raporda ölçülmedi (geliştirme ortamında
+model indirilemedi); betik bunlar varsa kendiliğinden kullanır.
+
+```bash
+cd api && python -m app.fde "Yarım gün izin kullanabiliyor muyuz?"     # komut satırı
+cd api && uvicorn app.fde.servis:app --port 8200                        # ya da: docker compose up -d --build fde
+cd api && python -m eval.fde_degerlendir                                # API anahtarı gerekmez
+```
+
 ## Canlı demo
 
 Üç projeyi tek sayfada gösteren Gradio arayüzü ([ayrıntılar](demo/README.md)): agent sohbeti (modele
@@ -340,6 +394,7 @@ cd api && python -m app.cv app/cv/ornekler/ornek_cv.txt app/cv/ornekler/ornek_il
 - [ ] **Text-to-SQL v2:** 150 soruya genişletme, modelleri (Gemini/Qwen/Kimi/yerel) karşılaştırma
 - [x] **Hafta 7–8:** Türkçe hibrit arama (kök/önek + BM25 + embedding, RRF), 50 soruda Recall@5
 - [ ] **RAG v2:** Ayrı doğrulama seti, gerçek kullanıcı soruları, reranker, cevap doğruluğu (faithfulness)
+- [x] **FDE vakası:** Pusula Lojistik bilgi asistanı: 4 biçimde belge, sürüm ve yetki kuralları, reranker, cevap denetimi, ayrı doğrulama seti, servis + Docker, müşteri belgeleri
 - [x] **Canlı demo:** Gradio (SQL + belge + KVKK tek sayfada), Hugging Face Spaces paketi
 - [x] **CV uyarlayıcı v1:** Yerel uyum skoru + KVKK'lı LLM yeniden yazım + uydurma denetimi, DOCX/PDF
 - [ ] **CV v2:** Etiketli ilan-CV çiftleriyle eşik ayarı, sözlük dışı beceri çıkarımı, ön yazı (cover letter)

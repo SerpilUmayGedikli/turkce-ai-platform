@@ -1,0 +1,8 @@
+id,kategori,soru,cevap,son_guncelleme
+BT-001,Donanım,Dizüstü bilgisayarım arızalandı ne yapmalıyım?,Destek talebi açın; yedek cihaz 1 iş günü içinde verilir. Fiziksel hasar varsa talebe yöneticinizin onayı eklenmelidir.,2026-04
+BT-002,Yazılım,Bilgisayarıma program kurabilir miyim?,"Kullanıcılarda yönetici yetkisi yoktur. Onaylı programlar Yazılım Merkezi'nden kurulur, listede olmayanlar için talep açılır ve BT güvenlik değerlendirmesi yapar.",2026-01
+BT-003,Yazıcı,Depo etiket yazıcısı çıktı vermiyor,"Zebra etiket yazıcısını kapatıp açın ve etiket rulosunun yönünü kontrol edin. Düzelmezse Depo Donanım kategorisinde talep açın; depo talepleri 4 saat içinde yanıtlanır.",2026-06
+BT-004,E-posta,Posta kutum doldu,"Posta kutusu kotası 50 GB'dır. Arşivleme kuralı 2 yıldan eski e-postaları otomatik olarak Arşiv klasörüne taşır.",2025-11
+BT-005,Telefon,Şirket telefonumu kaybettim,"Durumu hemen BT'ye bildirin; cihaz uzaktan silinir ve hat geçici olarak kapatılır. Kayıp için tutanak tutulur.",2026-03
+BT-006,El terminali,El terminali depo kablosuz ağına bağlanmıyor,"Terminali yeniden başlatın ve PSL-DEPO ağını seçin. Sorun sürerse vardiya amiri üzerinden talep açılır.",2026-08
+BT-007,Destek,BT destek saatleri nedir?,Ofis desteği hafta içi 08:00-19:00 arasında verilir; depo desteği 7/24 çalışır.,2026-02
