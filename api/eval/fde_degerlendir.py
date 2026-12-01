@@ -19,6 +19,7 @@ sonuçlar tekrar üretilebilir. --saglayici ile gerçek bir modelle de çalışt
   cd api && python -m eval.fde_degerlendir --ayar --yaz         # embedding varsa 'anlam' profilini seçip
                                                                 # data/fde/pusula/ayarlar.json'a yazar
   cd api && python -m eval.fde_degerlendir --saglayici openai   # model cevaplarıyla
+  cd api && python -m eval.fde_degerlendir --saglayici gemini --set v3 --kurulum ucuncu   # az çağrıyla
   cd api && python -m eval.fde_degerlendir --pilot eval/sonuclar/pilot_adaylar.csv   # etiketli pilot soruları
 """
 
@@ -82,11 +83,14 @@ def asistan_olc(asistan: Asistan, sorular: list[dict], kisitli: dict[str, str], 
     """kisitli: parça kimliği -> erişim düzeyi (kurumsal katalogdaki gerçek düzey)."""
     say = dict.fromkeys(["cevaplanabilir", "dogru", "yanlis_red", "cevapsiz", "dogru_red", "sizinti", "eski",
                          "cevaplanan", "temiz", "kisitli_baglam", "yanlis", "yanlis_isaretli",
-                         "dogru_isaretli"], 0)
+                         "dogru_isaretli", "yedek"], 0)
     sureler, notlar = [], []
     for o in sorular:
         c = asistan.sor(o["soru"], o["rol"], saglayici=model)
         sureler.append(c.sure_ms["toplam"])
+        if "yedek" in c.saglayici:  # model hata verdi, alıntı moduna düştü: ölçüm modeli yansıtmaz
+            say["yedek"] += 1
+            notlar.append(f"MODEL HATASI (alıntıya düştü): {o['soru']} -> {c.uyarilar[0][:120]}")
         kullanilan = [k for k in c.kaynaklar if k["atif"]]
         if c.cevaplandi:
             say["cevaplanan"] += 1
@@ -288,6 +292,7 @@ def _asistan_tablosu(sonuclar: dict[str, dict]) -> list[str]:
         satir("Yanlış cevaplardan \"kontrol gerekli\" işaretlenen", lambda x: _yuzde(x["yanlis_isaretli"], x["yanlis"])),
         satir("Doğru cevaplardan gereksiz işaretlenen", lambda x: _yuzde(x["dogru_isaretli"], x["dogru"])),
         satir("Süre p50 / p95", lambda x: f"{x['p50_ms']} / {x['p95_ms']} ms"),
+        satir("Modele ulaşılamayan (alıntı moduna düşen)", lambda x: str(x["yedek"])),
         "",
     ]
 
@@ -297,6 +302,10 @@ def main() -> None:
     ap.add_argument("--ayar", action="store_true", help="ayar setinde (geliştirme + v1) ağırlık/eşik taraması")
     ap.add_argument("--saglayici", default="cevrimdisi", help="cevrimdisi | openai | anthropic | ollama | gateway")
     ap.add_argument("--yaz", action="store_true", help="--ayar ile: seçilen anlam profilini ayarlar.json'a yaz")
+    ap.add_argument("--set", choices=["hepsi", "v3", "v2", "v1", "gelistirme"], default="hepsi",
+                    help="yalnızca bir set (model modunda çağrı sayısını düşürür)")
+    ap.add_argument("--kurulum", nargs="+", choices=["naif", "ilk", "ikinci", "ucuncu"],
+                    help="yalnızca bu kurulumlar (varsayılan: hepsi)")
     ap.add_argument("--pilot", type=Path, help="etiketli pilot CSV'si (eval/fde_pilot.py); raporda ilk set olur")
     ap.add_argument("--embedding-yok", action="store_true", help="embedding modelini hiç deneme (BM25)")
     args = ap.parse_args()
@@ -323,6 +332,9 @@ def main() -> None:
     tum_notlar = {}
     setler = [("Doğrulama v3", DOGRULAMA_V3), ("Doğrulama v2 (üçüncü sürümde ayar seti)", DOGRULAMA_V2),
               ("Doğrulama v1 (ayar seti, iyimser)", DOGRULAMA), ("Geliştirme (ayar seti, iyimser)", GELISTIRME)]
+    secim = {"v3": "Doğrulama v3", "v2": "Doğrulama v2", "v1": "Doğrulama v1", "gelistirme": "Geliştirme"}
+    if args.set != "hepsi":
+        setler = [(ad, s) for ad, s in setler if ad.startswith(secim[args.set])]
     if args.pilot:
         from .fde_pilot import etiketli_set
 
@@ -330,15 +342,20 @@ def main() -> None:
     for set_adi, sorular in setler:
         n_cevap = sum(bool(o["altin"]) for o in sorular)
         kurulum = asistanlar(kurumsal, naif, gomucu)
+        if args.kurulum:
+            adlar = {"naif": "Naif", "ilk": "İlk sürüm", "ikinci": "İkinci sürüm", "ucuncu": "Üçüncü sürüm"}
+            istenen = {adlar[k] for k in args.kurulum}
+            if "Üçüncü sürüm" in istenen and "Üçüncü sürüm" not in kurulum:
+                raise SystemExit("Üçüncü sürüm için embedding modeli ve ayarlar.json'da 'anlam' profili gerekli.")
+            kurulum = {ad: a for ad, a in kurulum.items() if ad in istenen}
         satirlar += [f"## {set_adi}: {len(sorular)} soru ({n_cevap} cevaplanabilir)\n",
                      "### Arama (cevaplanabilir sorular)\n",
                      "| Kurulum | Recall@1 | Recall@3 | MRR |", "|---|---|---|---|"]
-        aramalar = [("Naif dizin", kurulum["Naif"], False),
-                    ("Kurumsal dizin", kurulum["İlk sürüm"], False),
-                    ("Kurumsal + yeniden sıralama (ilk sürüm)", kurulum["İlk sürüm"], True),
-                    ("+ terim sözlüğü (ikinci sürüm)", kurulum["İkinci sürüm"], True)]
-        if "Üçüncü sürüm" in kurulum:
-            aramalar.append(("+ anlam benzerliği (üçüncü sürüm)", kurulum["Üçüncü sürüm"], True))
+        aramalar = [(ad, kurulum[k], sirala) for ad, k, sirala in [
+            ("Naif dizin", "Naif", False), ("Kurumsal dizin", "İlk sürüm", False),
+            ("Kurumsal + yeniden sıralama (ilk sürüm)", "İlk sürüm", True),
+            ("+ terim sözlüğü (ikinci sürüm)", "İkinci sürüm", True),
+            ("+ anlam benzerliği (üçüncü sürüm)", "Üçüncü sürüm", True)] if k in kurulum]
         son = aramalar[-1][1]
         for ad, asistan, sirala in aramalar:
             m, kayip = arama_olc(asistan, sorular, sirala)

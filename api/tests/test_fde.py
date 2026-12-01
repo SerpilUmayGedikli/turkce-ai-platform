@@ -179,13 +179,19 @@ def test_alinti_uzun_bolumde_ilgili_cumleleri_secer(kurumsal):
 
 # ---------------------------------------------------------------- sağlayıcı seçimi
 def test_saglayici_secimi(monkeypatch):
-    for d in ("LLM_SAGLAYICI", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "LLM_MODEL"):
+    for d in ("LLM_SAGLAYICI", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "LLM_MODEL"):
         monkeypatch.delenv(d, raising=False)
     assert saglayici.sec() is None
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     assert saglayici.sec().ad == "anthropic"
     monkeypatch.setenv("OPENAI_API_KEY", "x")
     assert saglayici.sec().ad == "openai"
+    monkeypatch.delenv("ANTHROPIC_API_KEY")
+    monkeypatch.setenv("GEMINI_API_KEY", "g")
+    monkeypatch.delenv("OPENAI_API_KEY")
+    g = saglayici.sec()
+    assert g.ad == "gemini" and g.base_url == saglayici.GEMINI_URL and g.ekstra == {"reasoning_effort": "low"}
+    monkeypatch.setenv("OPENAI_API_KEY", "x")
     o = saglayici.sec("ollama")
     assert o.base_url.endswith("/v1") and o.model == "qwen2.5:7b"
     monkeypatch.delenv("OPENAI_API_KEY")
