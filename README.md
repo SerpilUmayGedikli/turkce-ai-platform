@@ -351,3 +351,14 @@ cd api && python -m app.cv app/cv/ornekler/ornek_cv.txt app/cv/ornekler/ornek_il
 
 `api/app/agent.py` bilerek LangGraph veya LangChain kullanmıyor. Döngüyü anlamak için önce sıfırdan
 yazıldı; karmaşık akışlar (planlama, çoklu agent) geldiğinde framework'e geçiş ayrı bir karar olarak alınacak.
+
+
+## Türkçe dil modeli (deneysel, ücretsiz)
+
+Morfem sınırına saygılı tokenizer, ünlü uyumu kısıtı, Muon + WSD eğitimi, SFT ve GRPO (morfoloji ödülü)
+içeren küçük bir Türkçe dil modeli: `api/app/turkce_lm/`. Yöntemler, GitHub ve Türkiye'deki çalışmalar
+ve yaklaşık yıldız sayıları ve sınırlar için: [`docs/turkce-lm-arastirma.md`](docs/turkce-lm-arastirma.md).
+
+```bash
+cd api && python -m app.turkce_lm tokenizer --veri data/belgeler --cikti runs/tok --boyut 4000
+```
