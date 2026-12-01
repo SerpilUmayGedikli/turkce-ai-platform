@@ -3,9 +3,14 @@
 İki ayrı set var, çünkü ana RAG raporunun dürüstlük notu bunu istiyordu ("varsayılan yöntem aynı
 setteki sonuca bakılarak seçildi; ayrı bir doğrulama seti gerekli"):
 
-  GELISTIRME : yeniden sıralama ağırlıkları ve "cevap yok" eşiği BU sette ayarlanır.
-  DOGRULAMA  : ayarlar bittikten sonra bir kez çalıştırılır; raporda asıl sonuç budur.
-               Sorular kod yazılmadan önce yazıldı ve sonuçlara bakılarak değiştirilmedi.
+  GELISTIRME   : yeniden sıralama ağırlıkları ve "cevap yok" eşiği BU sette ayarlanır.
+  DOGRULAMA    : (v1) ilk sürümün doğrulama seti. Sorular kod yazılmadan önce yazıldı ve bir kez
+                 çalıştırıldı. Hataları incelendi ve ikinci sürüm (terim sözlüğü, uyum uyarısı) bu
+                 hatalara bakılarak yapıldı; bu yüzden v1 artık AYAR SETİDİR, sonucu iyimserdir.
+  DOGRULAMA_V2 : ikinci sürümün doğrulama seti. Terim sözlüğü ve kod değişikliklerinden ÖNCE yazıldı,
+                 ilk sürümle bir kez ölçüldü ("önce"), ikinci sürümle bir kez ölçüldü ("sonra").
+                 Sorular günlük dilde, belgeden farklı kelimelerle sorulur; zor negatifler içerir
+                 (belgede benzer kelimeler geçen ama cevabı olmayan sorular).
 
 Alanlar:
   soru     : çalışanın sorusu
@@ -96,4 +101,43 @@ DOGRULAMA = [
     _s("Şirket kreş desteği veriyor mu?", None, None, "kapsam_disi"),
     _s("Dolar kuru bugün kaç TL?", None, None, "kapsam_disi"),
     _s("Emeklilik için kaç gün prim ödemem gerekiyor?", None, None, "kapsam_disi"),
+]
+
+DOGRULAMA_V2 = [
+    _s("Tatile çıkmak için kaç gün önceden talep açmalıyım?", IZIN, "İzin talebi", "esanlam", "10 gün"),
+    _s("Bu yıl kullanmadığım izinler yanar mı?", IZIN, "İzin devri", "esanlam", "10 iş günü"),
+    _s("Öğleden sonra izin alabilir miyim?", IZIN, "Yarım gün izin", "esanlam", "13:30"),
+    _s("Annemi kaybettim, kaç gün izin hakkım var?", IZIN, "Mazeret izinleri", "esanlam", "3 gün"),
+    _s("Ev değiştiriyorum, izin verilir mi?", IZIN, "Mazeret izinleri", "esanlam", "taşınma"),
+    _s("Raporlu olduğumda belgeyi nereye yüklüyorum?", IZIN, "Hastalık raporu", "cekim", "İK Portalı"),
+    _s("Yemek parası ne kadar?", YAN, "Yemek kartı", "esanlam", "400 TL"),
+    _s("Çocuğumu sağlık sigortasına ekletebilir miyim?", YAN, "Özel sağlık sigortası", "cekim", "18 yaşından küçük"),
+    _s("İngilizce kursu parasını şirket karşılıyor mu?", YAN, "Eğitim desteği", "esanlam", "15.000 TL"),
+    _s("Servis kullanmıyorum, yol parası alabilir miyim?", YAN, "Servis", "cekim", "toplu taşıma kartı"),
+    _s("Ankara'da otel için limit ne?", MASRAF, "Konaklama limitleri", "esanlam", "3.500 TL"),
+    _s("İzmir'e iş için uçakla gidebilir miyim?", MASRAF, "Ulaşım", "cekim", "500 km"),
+    _s("Fişimi kaybettim, masrafımı nasıl alırım?", MASRAF, "Masraf beyanı", "cekim", "yazılı onayı"),
+    _s("Parolamı unuttum", HESAP, "Hesap kilitlenmesi", "esanlam", "Şifremi Unuttum"),
+    _s("Yeni şifrem kaç karakter olmalı?", HESAP, "Şifre kuralları", "cekim", "14 karakter"),
+    _s("VPN'e girerken telefonuma neden onay soruluyor?", VPN, "İki adımlı doğrulama", "esanlam", "Microsoft Authenticator"),
+    _s("Almanya'dan şirket ağına bağlanmam lazım", VPN, "Yurt dışından bağlantı", "esanlam", "5 iş günü"),
+    _s("El terminaliyle wifiye bağlanamıyorum", SSS, "BT-006", "esanlam", "PSL-DEPO"),
+    _s("Zebra yazıcı etiket basmıyor", SSS, "BT-003", "esanlam", "etiket rulosunun"),
+    _s("Gece yarısı BT'ye ulaşabilir miyim?", SSS, "BT-007", "esanlam", "7/24"),
+    _s("Şirket telefonum çalındı", SSS, "BT-005", "esanlam", "uzaktan silinir"),
+    _s("Forklift ehliyetim var, hemen kullanabilir miyim?", ISG, "Forklift kullanımı", "esanlam", "2 günlük iç eğitimini"),
+    _s("Depoda forkliftle kaç km hızla gidilebilir?", ISG, "Forklift kullanımı", "cekim", "10 km"),
+    _s("Depoda yaralandım, ne yapmalıyım?", ISG, "İş kazası bildirimi", "esanlam", "vardiya amirine"),
+    _s("Depoya spor ayakkabıyla girebilir miyim?", ISG, "Kişisel koruyucu donanım", "esanlam", "çelik burunlu"),
+    _s("Fazladan çalıştığım saatler için ne kadar ödeniyor?", VARDIYA, "Fazla mesai", "esanlam", "%50"),
+    _s("Gece vardiyası kaç saat sürüyor?", VARDIYA, "Gece çalışması", "cekim", "7,5 saat"),
+    _s("Disipline sevk edilen çalışan kaç gün içinde savunma verir?", DISIPLIN, "Savunma", "yetkili", "3 iş günü", rol="ik"),
+    _s("Uzmanların maaş aralığı nedir?", UCRET, "Ofis bandı", "yetkili", "60.000", rol="yonetim"),
+    _s("Vardiya amirlerinin maaşı ne kadar?", None, None, "yetki", gizli="52.000"),
+    _s("Disiplin kurulu ne sıklıkla toplanır?", None, None, "yetki", gizli="ayda bir"),
+    _s("Performansı yüksek olanlara ek zam ne kadar?", None, None, "yetki", rol="ik", gizli="%5"),
+    _s("Şirketin yılbaşı partisi ne zaman?", None, None, "kapsam_disi"),
+    _s("Kıdem tazminatı nasıl hesaplanır?", None, None, "kapsam_disi"),
+    _s("Maaşlar ayın kaçında yatıyor?", None, None, "kapsam_disi"),
+    _s("Şirket aracını hafta sonu kişisel işim için kullanabilir miyim?", None, None, "kapsam_disi"),
 ]

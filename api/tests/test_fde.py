@@ -217,3 +217,48 @@ def test_servis(monkeypatch):
     assert istemci.get("/alim-raporu", headers={"X-Rol": "yonetim"}).json()["arsiv"] == ["ik/yillik-izin-2023.md"]
     assert istemci.get("/saglik").json()["durum"] == "ok"
     assert set(ROLLER) == {"calisan", "ik", "yonetim"}
+
+
+# ---------------------------------------------------------------- terim sözlüğü ve uyum uyarısı
+def test_sozluk_kavramlari_ve_genisletme():
+    from app.fde.terimler import Sozluk
+
+    s = Sozluk([["dizüstü bilgisayar", "laptop"], ["kırıldı", "arızalandı"]])
+    kavramlar = s.kavramlar("Laptopum kırıldı ne yapayım")
+    laptop = next(k for k in kavramlar if "lapto" in k.terimler)
+    assert laptop.kapsar({"dizüs", "bilgi", "destek"}) and not laptop.kapsar({"dizüs"})
+    assert "dizüstü bilgisayar" in s.genislet("Laptopum kırıldı") and "arızalandı" in s.genislet("Laptopum kırıldı")
+    assert s.genislet("Yemek kartı") == "Yemek kartı"
+
+
+def test_sozluk_uzun_ifadeyi_once_eslestirir():
+    from app.fde.terimler import Sozluk
+
+    s = Sozluk([["yemek kartı", "yemek parası"], ["kart", "kredi kartı"]])
+    assert [s.gruplar[i][0] for i, _ in s.eslesen({"yemek", "kartı"})] == ["yemek kartı"]
+
+
+def test_sozluk_esanlamli_soruyu_kurtarir(kurumsal):
+    from app.fde.terimler import BosSozluk
+
+    soru = "Laptopumu düşürdüm, ekranı kırıldı"
+    sozluksuz = Asistan(kurumsal[0], None, sozluk=BosSozluk()).sor(soru, "calisan", saglayici=None)
+    sozluklu = Asistan(kurumsal[0], None).sor(soru, "calisan", saglayici=None)
+    assert not sozluksuz.cevaplandi
+    assert sozluklu.cevaplandi and "yöneticinizin onayı" in sozluklu.cevap
+
+
+def test_sozluk_dosyasi_tutarli():
+    from app.fde.terimler import yukle as sozluk_yukle
+
+    s = sozluk_yukle()
+    assert len(s.gruplar) > 50
+    assert all(all(t for t in grup) for grup in s._terimler)  # her ifade en az bir terim üretir
+
+
+def test_orta_guven_bandi_isaretler(kurumsal):
+    a = Asistan(kurumsal[0], None, uyum_esigi=1.01)  # her cevap bandın içinde
+    c = a.sor("Babalık izni kaç gün?", "calisan", saglayici=None)
+    assert c.cevaplandi and c.kontrol_gerekli and "Düşük güven" in c.uyarilar[-1]
+    temiz = Asistan(kurumsal[0], None, uyum_esigi=0).sor("Babalık izni kaç gün?", "calisan", saglayici=None)
+    assert not temiz.kontrol_gerekli

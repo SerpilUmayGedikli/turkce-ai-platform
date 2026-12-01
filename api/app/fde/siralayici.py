@@ -24,14 +24,20 @@ from functools import lru_cache
 
 from ..rag.arama import Arama
 from ..rag.turkce import isle
+from .terimler import Kavram, Sozluk
+from .terimler import yukle as sozluk_yukle
 
-# GELISTIRME setinde seçildi; DOGRULAMA setine bakılarak değiştirilmedi.
-#  - Ağırlıklar: taramada geniş bir düzlük var (baslik 0.25-1, ilk_sira 0.15-0.6 aynı MRR = 0.975);
-#    ortadaki değer alındı. Yani bu ağırlıklar hassas değil, bu iyi bir şey.
-#  - Eşik: kapsam dışı ve yetkisiz soruların hepsini reddeden EN DÜŞÜK eşik (0.35: 18/20 doğru cevap,
-#    5/5 doğru red; 0.30: bir kapsam dışı soru cevaplanıyor; 0.45: yanlış red 2'den 7'ye çıkıyor).
-AGIRLIKLAR = {"kapsama": 1.0, "baslik": 0.5, "ilk_sira": 0.3}
+# Ayarlar AYAR setinde seçildi (geliştirme 25 + doğrulama v1 33 soru; v1 ilk sürümde doğrulamaydı,
+# hataları incelendikten sonra ayar setine katıldı). Doğrulama v2'ye bakılarak DEĞİŞTİRİLMEDİ.
+#  - Ağırlıklar: ilk sürümde geliştirme setinde geniş bir düzlük vardı (0.5 / 0.3). Sözlükten sonra
+#    ayar setinde en iyi değer başlık 0.25 / ilk sıra 0.3 (MRR 1.000; 0.5 / 0.3 ile 0.989: tek soru).
+#  - Cevap eşiği: kapsam dışı ve yetkisiz soruların hepsini reddeden en düşük eşik, iki sürümde de 0.35.
+#  - Uyum eşiği: güven bunun altındaysa cevap verilir ama "kontrol gerekli" işaretlenir. Ayar setinde
+#    yalnızca 1 yanlış cevap vardı; 0.45 onu işaretliyor, doğru cevapların 7/45'ini gereksiz işaretliyor.
+#    Tek örnekle seçildiği için zayıf temelli; pilot verisiyle yeniden seçilmeli.
+AGIRLIKLAR = {"kapsama": 1.0, "baslik": 0.25, "ilk_sira": 0.3}
 CEVAP_ESIGI = 0.35  # en iyi parçanın kapsaması bunun altındaysa "kaynakta yok"
+UYUM_ESIGI = 0.45   # bunun altındaki cevaplar verilir ama "kontrol gerekli" diye işaretlenir
 ADAY_SAYISI = 10
 
 
@@ -45,9 +51,11 @@ class Puan:
 class KapsamaSiralayici:
     ad = "kapsama"
 
-    def __init__(self, arama: Arama, agirliklar: dict[str, float] | None = None) -> None:
+    def __init__(self, arama: Arama, agirliklar: dict[str, float] | None = None,
+                 sozluk: Sozluk | None = None) -> None:
         self.arama = arama
         self.agirlik = {**AGIRLIKLAR, **(agirliklar or {})}
+        self.sozluk = sozluk if sozluk is not None else sozluk_yukle()
         self.idf = arama.bm25["on5"].idf
         # Dizinde hiç geçmeyen kelime en nadir kelime kadar önemlidir: "kreş" geçmiyorsa
         # "şirket kreş desteği" sorusunun asıl konusu kapsanmamış demektir.
@@ -55,17 +63,20 @@ class KapsamaSiralayici:
         self._terimler = [set(isle(p.tam_metin, "on5")) for p in arama.parcalar]
         self._baslik = [set(isle(f"{p.belge} {p.baslik}", "on5")) for p in arama.parcalar]
 
-    def _oran(self, sorgu: set[str], terimler: set[str]) -> float:
-        toplam = sum(self.idf.get(t, self.bilinmeyen) for t in sorgu)
-        return sum(self.idf.get(t, self.bilinmeyen) for t in sorgu & terimler) / toplam if toplam else 0.0
+    def _agirlik(self, k: Kavram) -> float:
+        return sum(self.idf.get(t, self.bilinmeyen) for t in k.terimler)
+
+    def _oran(self, kavramlar: list[Kavram], terimler: set[str]) -> float:
+        toplam = sum(self._agirlik(k) for k in kavramlar)
+        return sum(self._agirlik(k) for k in kavramlar if k.kapsar(terimler)) / toplam if toplam else 0.0
 
     def sirala(self, sorgu: str, adaylar: list[int]) -> list[Puan]:
-        terimler = set(isle(sorgu, "on5"))
+        kavramlar = self.sozluk.kavramlar(sorgu)
         puanlar = []
         for sira, i in enumerate(adaylar):
-            kapsama = self._oran(terimler, self._terimler[i])
+            kapsama = self._oran(kavramlar, self._terimler[i])
             skor = (self.agirlik["kapsama"] * kapsama
-                    + self.agirlik["baslik"] * self._oran(terimler, self._baslik[i])
+                    + self.agirlik["baslik"] * self._oran(kavramlar, self._baslik[i])
                     + self.agirlik["ilk_sira"] / (1 + sira))
             puanlar.append(Puan(i, skor, kapsama))
         return sorted(puanlar, key=lambda p: -p.skor)
@@ -77,8 +88,8 @@ class CaprazSiralayici(KapsamaSiralayici):
     ad = "capraz"
     MODEL = "BAAI/bge-reranker-v2-m3-int8"
 
-    def __init__(self, arama: Arama, puanlayici=None) -> None:
-        super().__init__(arama)
+    def __init__(self, arama: Arama, puanlayici=None, sozluk: Sozluk | None = None) -> None:
+        super().__init__(arama, sozluk=sozluk)
         self._puanla = puanlayici or _capraz_model(self.MODEL)
 
     def sirala(self, sorgu: str, adaylar: list[int]) -> list[Puan]:
@@ -99,11 +110,12 @@ def _capraz_model(model: str):
     return lambda sorgu, metinler: motor.rerank(sorgu, metinler)
 
 
-def olustur(arama: Arama, ad: str | None = None) -> KapsamaSiralayici:
+def olustur(arama: Arama, ad: str | None = None, sozluk: Sozluk | None = None,
+            agirliklar: dict[str, float] | None = None) -> KapsamaSiralayici:
     ad = ad or ("capraz" if os.getenv("FDE_CAPRAZ") == "1" else "kapsama")
     if ad == "capraz":
         try:
-            return CaprazSiralayici(arama)
+            return CaprazSiralayici(arama, sozluk=sozluk)
         except Exception:  # paket/model yok: modelsiz sıralayıcıyla devam
-            return KapsamaSiralayici(arama)
-    return KapsamaSiralayici(arama)
+            return KapsamaSiralayici(arama, agirliklar, sozluk)
+    return KapsamaSiralayici(arama, agirliklar, sozluk)

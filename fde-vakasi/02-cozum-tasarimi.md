@@ -9,12 +9,13 @@ flowchart LR
     P --> R2["Dizin: İK"]
     P --> R3["Dizin: yönetim"]
     S["Soru + rol (SSO)"] --> M["KVKK maskeleme"]
-    M --> A["Rolün dizininde arama<br/>BM25 ilk 5 harf + embedding"]
+    M --> T["Terim sözlüğü<br/>laptop = dizüstü bilgisayar"]
+    T --> A["Rolün dizininde arama<br/>BM25 ilk 5 harf + embedding"]
     R1 & R2 & R3 -.-> A
     A --> Y["Yeniden sıralama<br/>+ güven"]
     Y -- "güven < 0.35" --> N["Yönlendirme<br/>(model çağrılmaz)"]
     Y -- "güven ≥ 0.35" --> L["Model ya da alıntı modu<br/>3 numaralı kaynak"]
-    L --> C["Denetim<br/>kaynak · örtüşme · sayı"]
+    L --> C["Denetim<br/>kaynak · örtüşme · sayı<br/>güven < 0.45: kontrol gerekli"]
     C --> O["Cevap + kaynaklar + uyarılar + iz"]
 ```
 
@@ -55,6 +56,18 @@ Kalkanı'ndan geçer.
 **8. Rol başlıktan gelir.**
 Servis rolü istek gövdesinden değil `X-Rol` başlığından okur: gerçek kurulumda önündeki SSO vekil sunucusu
 bu başlığı yazar. Demoda kimlik doğrulaması yoktur.
+
+**9. Eş anlam için önce müşteri sözlüğü, sonra embedding.** (ikinci sürüm)
+İlk sürümün hatalarının hepsi eş anlamlı sorulardı. Embedding bunu çözer ama müşteri ortamında model
+indirilemeyebilir ve şirket jargonunu ("ring" = personel servisi) hiçbir genel model bilmez. Destek
+biletlerinden derlenen bir sözlük (`terimler.json`, 70 grup) hem aramayı genişletir hem güven hesabında
+"laptop" kavramını "dizüstü bilgisayar" geçen bölümde kapsanmış sayar. Bedeli bakım: her yeni ifade elle
+eklenir, ve Türkçe ek farkını ("yüklüyorum" / "yüklenmelidir") çözmez.
+
+**10. Emin olunmayan cevap reddedilmez, işaretlenir.** (ikinci sürüm)
+Güven 0.35 ile 0.45 arasındaysa cevap verilir ama "kontrol gerekli" uyarısı eklenir. Sert bir eşik ya çok
+reddeder ya da yanlış cevap verir; aradaki bant kullanıcıya kaynağa bakmasını söyler. Doğrulama v2'de yanlış
+cevapların 2/3'ünü, doğru cevapların %9'unu işaretledi.
 
 ## Yeniden kullanılan parçalar
 

@@ -12,27 +12,35 @@ içerir:
 |---|---|---|
 | Keşif | Sorun, paydaşlar, veri envanteri, ölçülebilir başarı kriterleri | [01-kesif-brifi.md](01-kesif-brifi.md) |
 | Prototip | Okuma, yetki, sürüm, arama, sıralama, cevap, denetim | [02-cozum-tasarimi.md](02-cozum-tasarimi.md), `api/app/fde/` |
-| Değeri kanıtla | Ayrı geliştirme ve doğrulama setleri, naif ve kurumsal kurulum karşılaştırması | `api/eval/fde_*.py`, [rapor](../api/eval/sonuclar/fde_rapor.md) |
+| Değeri kanıtla | Ayar setleri ve iki ayrı doğrulama seti, naif / ilk sürüm / ikinci sürüm karşılaştırması | `api/eval/fde_*.py`, [rapor](../api/eval/sonuclar/fde_rapor.md) |
 | Sağlamlaştır | Model hatasında alıntı moduna düşme, cevap denetimi, KVKK maskeleme, testler | `api/tests/test_fde.py` |
 | Yayına al | HTTP servisi, Docker, canlıya geçiş kararı, işletim kılavuzu | [03-canliya-gecis.md](03-canliya-gecis.md) |
 | Geri bildirim | Ürün ekibine taşınacak dersler | [04-urun-geri-bildirimi.md](04-urun-geri-bildirimi.md) |
 
-## Kısa sonuç (doğrulama seti, 33 soru)
+## Kısa sonuç (doğrulama v2, 36 soru, günlük dille sorulmuş)
 
-| Ölçü | Naif kurulum | Kurumsal kurulum |
-|---|---|---|
-| Doğru cevap | 70% | **81%** |
-| Yetkisiz / kapsam dışı soruyu doğru yönlendirme | 50% | **100%** |
-| Yetki sızıntısı (gizli bilgi cevapta) | 3 | **0** |
-| Eski ya da onaysız belgeden alıntı | 3 | **0** |
-| Yanlış red (cevap varken yönlendirme) | 15% | 15% |
+| Ölçü | Naif kurulum | İlk sürüm | İkinci sürüm |
+|---|---|---|---|
+| Doğru cevap | 59% | 62% | **76%** |
+| Yanlış red (cevap varken yönlendirme) | 28% | 28% | **21%** |
+| Yetkisiz / kapsam dışı soruyu doğru yönlendirme | 57% | 71% | 71% |
+| Yetki sızıntısı (gizli bilgi cevapta) | 2 | **0** | **0** |
+| Eski ya da onaysız belgeden alıntı | 3 | **0** | **0** |
+| Yanlış cevaplardan "kontrol gerekli" işaretlenen | 0/7 | 0/5 | **2/3** |
 
-"Naif kurulum" klasördeki her dosyayı herkese açık dizine atar: hızlı bir prototipin ilk hâli. Kazancın
-neredeyse tamamı **veri yönetişiminden** (katalog, sürüm, yetki) geliyor, model tarafındaki numaralardan
-değil: yeniden sıralama MRR'yi yalnızca 0.92'den 0.93'e çıkardı.
+- **Naif kurulum:** klasördeki her dosyayı herkese açık tek bir dizine atar; hızlı bir prototipin ilk hâli.
+- **İlk sürüm:** belge kataloğu, sürüm ve yetki kuralları ile yeniden sıralama. Sızıntıyı ve eski belge
+  sorununu sıfırlayan bu kurallardı, model tarafındaki numaralar değil.
+- **İkinci sürüm:** müşteri terim sözlüğü ve orta güven uyarısı eklendi. Eş anlamlı soruların bir kısmı
+  kurtarıldı.
 
-**Karar:** pilot (tek depo + İK ekibi) için hazır, şirket geneli için değil. Doğru cevap %85 hedefinin,
-yanlış red %10 hedefinin gerisinde. Gerekçe ve sonraki adımlar [canlıya geçiş raporunda](03-canliya-gecis.md).
+İlk sürümün kendi doğrulama setinde (v1, belgeye daha yakın ifadeler) sonuç %81 doğru cevap, %100 doğru
+yönlendirmeydi; v2 daha zor ve daha gerçekçi. v2'deki ikinci sürüm sonucu iyimserdir: terim sözlüğü
+yazılırken v2 hataları görülmüştü.
+
+**Karar:** pilot (tek depo + İK ekibi) için hazır, şirket geneli için değil. Doğru cevap %85, yanlış red %10
+ve doğru yönlendirme %90 hedeflerinin gerisinde. Kelime tabanlı yöntemin tavanına yaklaşıldı; sıradaki adım
+embedding ile anlam benzerliği. Gerekçe: [canlıya geçiş raporu](03-canliya-gecis.md).
 
 ## Çalıştırma
 
@@ -42,7 +50,7 @@ python -m app.fde "Yarım gün izin kullanabiliyor muyuz?"                   # k
 python -m app.fde --rol yonetim "Kıdemli uzman ücret bandı nedir?"
 uvicorn app.fde.servis:app --port 8200                                      # http://localhost:8200/docs
 python -m eval.fde_degerlendir                                              # rapor (API anahtarı gerekmez)
-python -m eval.fde_degerlendir --ayar                                       # geliştirme setinde ayar taraması
+python -m eval.fde_degerlendir --ayar                                       # ayar setinde ağırlık/eşik taraması
 python -m pytest tests/test_fde.py -q
 ```
 
@@ -56,10 +64,11 @@ Docker ile: `docker compose up -d --build fde`. Model seçimi `.env` içindeki `
 api/app/fde/
   katalog.py     md/txt/html/csv okuma, katalog, sürüm ve yetki kuralları, alım raporu
   siralayici.py  yeniden sıralama (modelsiz "kapsama" ya da çapraz kodlayıcı) ve cevap güveni
+  terimler.py    müşteri terim sözlüğü: sorgu genişletme ve kavram bazlı kapsama
   asistan.py     uçtan uca akış: KVKK -> yetkili dizin -> arama -> sıralama -> karar -> cevap -> denetim
   saglayici.py   OpenAI / Anthropic / Ollama / LiteLLM gateway / modelsiz
   denetim.py     cevaptaki her cümle kaynağına dayanıyor mu, sayılar kaynakta var mı
   servis.py      FastAPI: /sor, /belgeler, /alim-raporu, /saglik
-api/data/fde/pusula/   müşteri belgeleri (11 dosya, 4 biçim) + katalog.json
+api/data/fde/pusula/   müşteri belgeleri (11 dosya, 4 biçim) + katalog.json + terimler.json
 api/eval/fde_sorular.py, fde_degerlendir.py   soru setleri ve değerlendirme
 ```

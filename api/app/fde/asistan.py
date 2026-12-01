@@ -31,7 +31,9 @@ from ..rag.vektor import Gomucu
 from . import saglayici as saglayici_modulu
 from .denetim import cumleler, denetle
 from .katalog import KParca, gorunur, yukle
-from .siralayici import ADAY_SAYISI, CEVAP_ESIGI, KapsamaSiralayici, olustur
+from .siralayici import ADAY_SAYISI, CEVAP_ESIGI, UYUM_ESIGI, KapsamaSiralayici, olustur
+from .terimler import Sozluk
+from .terimler import yukle as sozluk_yukle
 
 kayit = logging.getLogger("fde")
 
@@ -91,21 +93,25 @@ def alinti(soru: str, parca: KParca, idf: dict[str, float]) -> str:
 class Asistan:
     def __init__(self, parcalar: list[KParca], gomucu: Gomucu | None = None,
                  siralayici: str | None = None, yontem: str = "hibrit-on5",
-                 baglam: int = 3, esik: float = CEVAP_ESIGI) -> None:
+                 baglam: int = 3, esik: float = CEVAP_ESIGI, uyum_esigi: float = UYUM_ESIGI,
+                 sozluk: Sozluk | None = None, agirliklar: dict[str, float] | None = None) -> None:
         self.parcalar, self.gomucu, self.yontem = parcalar, gomucu, yontem
-        self.siralayici_adi, self.baglam, self.esik = siralayici, baglam, esik
+        self.siralayici_adi, self.baglam, self.esik, self.uyum_esigi = siralayici, baglam, esik, uyum_esigi
+        self.sozluk = sozluk if sozluk is not None else sozluk_yukle()
+        self.agirliklar = agirliklar
         self._dizinler: dict[str, tuple[Arama, KapsamaSiralayici]] = {}
 
     def dizin(self, rol: str) -> tuple[Arama, KapsamaSiralayici]:
         if rol not in self._dizinler:
             arama = Arama(gorunur(self.parcalar, rol), self.gomucu)
-            self._dizinler[rol] = (arama, olustur(arama, self.siralayici_adi))
+            self._dizinler[rol] = (arama, olustur(arama, self.siralayici_adi, self.sozluk, self.agirliklar))
         return self._dizinler[rol]
 
     def getir(self, soru: str, rol: str, yeniden_sirala: bool = True):
         """(arama, puanlar) döner. yeniden_sirala=False: ilk aşamanın sırası (değerlendirme için)."""
         arama, siralayici = self.dizin(rol)
-        adaylar = arama.sirala(soru, self.yontem)[:ADAY_SAYISI]
+        # İlk aşama sözlükle genişletilmiş soruyla arar; sıralama ve güven kavramlarla hesaplanır
+        adaylar = arama.sirala(self.sozluk.genislet(soru), self.yontem)[:ADAY_SAYISI]
         puanlar = siralayici.sirala(soru, adaylar)
         if not yeniden_sirala:
             sira = {i: n for n, i in enumerate(adaylar)}
@@ -132,6 +138,11 @@ class Asistan:
             if metin and KAYNAKTA_YOK not in metin:
                 sonuc.cevap, sonuc.cevaplandi = metin, True
                 sonuc.uyarilar = uyarilar + denetle(metin, [p.metin for p in secilen])
+                if guven < self.uyum_esigi:
+                    # Orta güven bandı: kaynak sorunun bir kısmını karşılamıyor. Denetim, cevabın
+                    # kaynağa sadık olup olmadığını ölçer; doğru kaynağın seçilip seçilmediğini değil.
+                    sonuc.uyarilar.append(f"Düşük güven ({guven:.2f}): kaynak sorunun tamamını karşılamıyor, "
+                                          "cevabı kaynakla karşılaştırın")
                 sonuc.kontrol_gerekli = bool(sonuc.uyarilar)
                 atiflar = {int(n) for n in re.findall(r"\[(\d+)\]", metin)}
                 sonuc.kaynaklar = [
