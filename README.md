@@ -351,3 +351,15 @@ cd api && python -m app.cv app/cv/ornekler/ornek_cv.txt app/cv/ornekler/ornek_il
 
 `api/app/agent.py` bilerek LangGraph veya LangChain kullanmıyor. Döngüyü anlamak için önce sıfırdan
 yazıldı; karmaşık akışlar (planlama, çoklu agent) geldiğinde framework'e geçiş ayrı bir karar olarak alınacak.
+
+## turkce_lm — Türkçe filolojik, ücretsiz sıfırdan dil modeli (deneysel)
+Morfem-farkında BPE tokenizer + modern decoder (RMSNorm/RoPE/GQA/SwiGLU) + veri temizleme/tekilleştirme + WSD eğitim + SFT
++ ünlü uyumu minimal-çift değerlendirmesi. Araştırma ve katsayı gerekçeleri: [`docs/ARASTIRMA.md`](docs/ARASTIRMA.md);
+ücretsiz Colab/Kaggle tarifi: [`turkce_lm/colab_egitim.md`](turkce_lm/colab_egitim.md).
+```bash
+pip install -r turkce_lm/requirements.txt
+python -m turkce_lm tokenizer --metin "veri/*.txt" --vocab 32000 --cikti cikti/tk
+python -m turkce_lm veri --tokenizer cikti/tk --metin "veri/*.txt" --cikti cikti/veri
+python -m turkce_lm egit --veri cikti/veri --tokenizer cikti/tk --boyut tiny --ctx 64 --adim 30
+```
+Durum: uçtan uca duman testi geçti (5M parametre, CPU); gerçek ölçekli eğitim ve kıyaslama henüz yapılmadı.
