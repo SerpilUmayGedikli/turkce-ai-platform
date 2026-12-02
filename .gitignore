@@ -10,3 +10,5 @@ demo/space/
 dist/
 build/
 *.spec
+# FDE pilot kayıtları (maskeli sorular, oylar)
+api/data/fde_kayit/

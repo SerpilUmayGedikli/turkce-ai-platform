@@ -58,6 +58,20 @@ services:
       - postgres
     restart: unless-stopped
 
+  # FDE vakası: Pusula Lojistik bilgi asistanı (fde-vakasi/README.md)
+  fde:
+    build: ./api
+    command: ["uvicorn", "app.fde.servis:app", "--host", "0.0.0.0", "--port", "8200"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      LLM_BASE_URL: http://litellm:4000
+      OLLAMA_API_BASE: http://ollama:11434
+    ports:
+      - "8200:8200"
+    restart: unless-stopped
+
 volumes:
   ollama_data:
   pg_data:

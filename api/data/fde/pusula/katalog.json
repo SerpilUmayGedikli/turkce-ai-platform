@@ -1,0 +1,17 @@
+{
+  "sirket": "Pusula Lojistik A.Ş. (hayali şirket)",
+  "aciklama": "Müşterinin SharePoint/wiki dışa aktarımıyla birlikte gelen belge listesi. Listede olmayan dosyalar dizine alınmaz.",
+  "belgeler": [
+    {"dosya": "ik/yillik-izin-2023.md", "baslik": "Yıllık İzin Politikası", "surum": "2023-03", "durum": "arsiv", "erisim": "herkes", "sahip": "İnsan Kaynakları"},
+    {"dosya": "ik/yillik-izin-2026.md", "baslik": "Yıllık İzin Politikası", "surum": "2026-01", "durum": "yururlukte", "erisim": "herkes", "sahip": "İnsan Kaynakları"},
+    {"dosya": "ik/yan-haklar.txt", "baslik": "Yan Haklar Rehberi", "surum": "2026-02", "durum": "yururlukte", "erisim": "herkes", "sahip": "İnsan Kaynakları"},
+    {"dosya": "ik/masraf-yonergesi.html", "baslik": "Masraf ve Seyahat Yönergesi", "surum": "2025-09", "durum": "yururlukte", "erisim": "herkes", "sahip": "Finans"},
+    {"dosya": "ik/disiplin-sureci.md", "baslik": "Disiplin Süreci", "surum": "2024-06", "durum": "yururlukte", "erisim": "ik", "sahip": "İnsan Kaynakları"},
+    {"dosya": "yonetim/ucret-bantlari-2027.md", "baslik": "Ücret Bantları 2027", "surum": "2026-11", "durum": "yururlukte", "erisim": "yonetim", "sahip": "İnsan Kaynakları Direktörlüğü"},
+    {"dosya": "bt/uzaktan-erisim.html", "baslik": "VPN ve Uzaktan Erişim", "surum": "2026-05", "durum": "yururlukte", "erisim": "herkes", "sahip": "Bilgi Teknolojileri"},
+    {"dosya": "bt/hesap-ve-sifre.md", "baslik": "Hesap ve Şifre Kuralları", "surum": "2026-03", "durum": "yururlukte", "erisim": "herkes", "sahip": "Bilgi Teknolojileri"},
+    {"dosya": "bt/destek-sss.csv", "baslik": "BT Destek Sık Sorulanlar", "surum": "2026-08", "durum": "yururlukte", "erisim": "herkes", "sahip": "Bilgi Teknolojileri"},
+    {"dosya": "operasyon/depo-is-guvenligi.md", "baslik": "Depo İş Güvenliği Kuralları", "surum": "2026-04", "durum": "yururlukte", "erisim": "herkes", "sahip": "İSG Birimi"},
+    {"dosya": "operasyon/vardiya-ve-fazla-mesai.md", "baslik": "Vardiya ve Fazla Mesai", "surum": "2026-01", "durum": "yururlukte", "erisim": "herkes", "sahip": "Operasyon"}
+  ]
+}
