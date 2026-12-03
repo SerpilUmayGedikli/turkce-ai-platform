@@ -10,3 +10,7 @@ demo/space/
 dist/
 build/
 *.spec
+turkce_lm/veri/
+turkce_lm/ckpt/
+*.bin
+*.pt
