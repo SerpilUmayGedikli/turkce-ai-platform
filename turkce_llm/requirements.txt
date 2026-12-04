@@ -1,0 +1,6 @@
+# Tamamen ücretsiz / açık kaynak
+torch>=2.3
+numpy
+tokenizers>=0.19
+datasets>=2.19      # HF akışlı veri (ücretsiz)
+tqdm
