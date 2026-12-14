@@ -73,6 +73,30 @@ class SiteKopru:
         return f"Eklendi: {kayit['baslik'][:60]}. CV Uyarlayıcı'daki İlanlar listesinde."
 
 
+def sifre_kaydetmeyi_ac(pencere: webview.Window) -> None:
+    """Site penceresinde WebView2'nin yerleşik şifre kaydetme ve otomatik doldurma özelliğini
+    açar (Edge'deki "Şifre kaydedilsin mi?" ile aynı). Şifreler WebView2 profilinde
+    (%APPDATA%\\CVUyarlayici\\tarayici) şifreli saklanır; bu uygulamanın kodu şifreyi hiç görmez,
+    okumaz ve hiçbir yere göndermez. Ayar profil başına kalıcıdır; her yüklemede yeniden
+    uygulanması zararsızdır."""
+    try:
+        form = pencere.native
+        tarayici = getattr(form, "browser", None)
+        wv = getattr(tarayici, "webview", None)
+        if wv is None:  # WebView2 dışı motor (ör. eski Windows) - sessizce geç
+            return
+        from System import Func, Type  # noqa: PLC0415 - yalnızca Windows/pythonnet
+
+        def _ac() -> None:
+            ayar = wv.CoreWebView2.Settings
+            ayar.IsPasswordAutosaveEnabled = True
+            ayar.IsGeneralAutofillEnabled = True
+
+        form.Invoke(Func[Type](_ac))
+    except Exception as e:  # noqa: BLE001 - özellik yoksa uygulama yine çalışsın
+        print(f"[sifre] otomatik kaydetme açılamadı: {e}", flush=True)
+
+
 class KopruAPI:
     """Arayüzden çağrılan yerel işlemler (window.pywebview.api.*). WebView içinde tarayıcı
     indirmesi güvenilir çalışmadığı için dosyalar Windows'un Kaydet penceresiyle yazılır."""
@@ -102,6 +126,7 @@ class KopruAPI:
             f"{ad or kimlik} · CV Uyarlayıcı", adres, js_api=self._site_kopru, width=1240, height=860,
             text_select=True, zoomable=True)
         pencere.events.loaded += lambda: self._dugme_ekle(pencere)
+        pencere.events.loaded += lambda: sifre_kaydetmeyi_ac(pencere)
         pencere.events.closed += lambda: self._siteler.pop(kimlik, None)
         self._siteler[kimlik] = pencere
         return True

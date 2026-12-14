@@ -316,8 +316,10 @@ gateway kapalıysa sistem doğrudan Gemini'ye geçer.
 **İş ilanları** ekranı: Kariyer.net, LinkedIn, Indeed, Yenibiris, Secretcv, Eleman.net, Glassdoor,
 Techcareer, Coderspace, Youthall, Toptalent, Anbean, Kariyer Kapısı, İŞKUR, Jooble, Wellfound, Remote OK
 ve We Work Remotely listelenir; liste dışı site eklenebilir. Tek aramayla seçili siteler açılır.
-Masaüstünde her site kendi penceresinde, kalıcı oturumla açılır: kullanıcı bir kez kendisi giriş yapar,
-uygulama şifre görmez, siteye kendisi giriş yapmaz ve ilan taramaz (bu siteler bunu kullanım koşullarıyla
+Masaüstünde her site kendi penceresinde, kalıcı oturumla açılır: kullanıcı bir kez kendisi giriş yapar.
+Site pencerelerinde WebView2'nin (Edge motoru) yerleşik **şifre kaydetme ve otomatik doldurma** özelliği açıktır:
+girişte "Şifre kaydedilsin mi?" sorulur, sonraki girişlerde bilgiler kendiliğinden dolar. Şifreler WebView2
+profilinde (`%APPDATA%\CVUyarlayici\tarayici`) şifreli saklanır; uygulamanın kodu şifre görmez, siteye kendisi giriş yapmaz ve ilan taramaz (bu siteler bunu kullanım koşullarıyla
 yasaklar). Site penceresinin sağ altındaki **＋ CV Uyarlayıcı'ya ekle** düğmesi o anki ilanın metnini
 kaydeder (`%APPDATA%\CVUyarlayici\ilanlar.json`); kaydedilen ilanlar CV'ye uyuma göre yerelde sıralanır,
 eksik anahtar kelimeler gösterilir ve tek tıkla uyarlanır. Site pencerelerinin uygulamadaki tek yetkisi
