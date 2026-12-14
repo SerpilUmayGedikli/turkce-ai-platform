@@ -195,12 +195,12 @@ def _ulasilabilir(url: str, zaman_asimi: float = 0.4) -> bool:
 
 
 def baglanti() -> tuple[OpenAI | None, list[str]]:
-    """Gateway (LLM_BASE_URL) açıksa onu, değilse GEMINI_API_KEY ile doğrudan Gemini'yi kullanır.
+    """Gateway (LLM_BASE_URL; LiteLLM ya da OmniRoute gibi OpenAI uyumlu bir ağ geçidi) açıksa onu, değilse GEMINI_API_KEY ile doğrudan Gemini'yi kullanır.
     .env'de gateway adresi olup gateway kapalıysa sessizce Gemini'ye düşer."""
     url = os.getenv("LLM_BASE_URL")
     if url and (_ulasilabilir(url) or not os.getenv("GEMINI_API_KEY")):
         istemci = OpenAI(base_url=url,
-                         api_key=os.getenv("LITELLM_MASTER_KEY", "sk-degistir-beni"))
+                         api_key=os.getenv("LLM_API_KEY") or os.getenv("LITELLM_MASTER_KEY", "sk-degistir-beni"))
         return istemci, [os.getenv("CV_MODEL", os.getenv("AGENT_MODEL", "gemini"))]
     if os.getenv("GEMINI_API_KEY"):
         # Yeni Flash sürümleri yoğunlukta dakikalarca düşünebiliyor: sınırsız bekleme yerine

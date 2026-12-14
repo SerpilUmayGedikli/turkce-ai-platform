@@ -11,7 +11,7 @@ import json
 import os
 from pathlib import Path
 
-ALANLAR = ("LLM_BASE_URL", "LITELLM_MASTER_KEY", "GEMINI_API_KEY", "GEMINI_MODEL", "CV_MODEL", "CV_MOTOR")
+ALANLAR = ("LLM_BASE_URL", "LLM_API_KEY", "LITELLM_MASTER_KEY", "GEMINI_API_KEY", "GEMINI_MODEL", "CV_MODEL", "CV_MOTOR")
 
 
 def klasor() -> Path:
@@ -73,6 +73,8 @@ def ozet() -> dict[str, object]:
     return {
         "baglanti": "gateway" if url else ("gemini" if os.getenv("GEMINI_API_KEY") else "yok"),
         "llm_base_url": url,
+        "llm_anahtari_var": bool(os.getenv("LLM_API_KEY")),
+        "llm_model": os.getenv("CV_MODEL", ""),
         "gemini_anahtari_var": bool(os.getenv("GEMINI_API_KEY")),
         "gemini_model": os.getenv("GEMINI_MODEL", ""),
         "disaridan": sorted(_DISARIDAN),  # .env/ortamdan gelenler arayüzden değiştirilemez

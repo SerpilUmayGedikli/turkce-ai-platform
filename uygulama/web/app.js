@@ -394,6 +394,8 @@ async function durumYenile() {
     const motor = $(`input[name=motor][value="${d.motor_ayari || "otomatik"}"]`);
     if (motor && !$("#motor-secimi").contains(document.activeElement)) motor.checked = true;
     $("#ayar-url").value = d.llm_base_url || "";
+    if (document.activeElement !== $("#ayar-gw-model")) $("#ayar-gw-model").value = d.llm_model || "";
+    $("#gw-anahtar-durum").textContent = d.llm_anahtari_var ? "· Şu an bir anahtar tanımlı." : "";
     const sec = $("#ayar-model");
     if (!sec.options.length || document.activeElement !== sec) {
       sec.replaceChildren(...d.gemini_secenekleri.map((m) => {
@@ -421,9 +423,13 @@ $("#ayar-formu").addEventListener("submit", async (e) => {
     motor: $("input[name=motor]:checked")?.value || "otomatik" };
   const anahtar = $("#ayar-anahtar").value.trim();
   if (anahtar) govde.gemini_api_key = anahtar;
+  govde.llm_model = $("#ayar-gw-model").value.trim();
+  const gwAnahtar = $("#ayar-gw-anahtar").value.trim();
+  if (gwAnahtar) govde.llm_api_key = gwAnahtar;
   try {
     await api("/api/ayarlar", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) });
     $("#ayar-anahtar").value = "";
+    $("#ayar-gw-anahtar").value = "";
     $("#ayar-sonuc").textContent = "Ayarlar kaydedildi.";
     durumYenile();
   } catch (err) { $("#ayar-sonuc").textContent = err.message; }

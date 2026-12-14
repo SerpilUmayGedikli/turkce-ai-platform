@@ -80,6 +80,8 @@ class BelgeIstegi(BaseModel):
 
 class AyarIstegi(BaseModel):
     llm_base_url: str | None = None
+    llm_api_key: str | None = None
+    llm_model: str | None = None
     gemini_api_key: str | None = None
     gemini_model: str | None = None
     motor: Literal["otomatik", "yerel", "cevrimdisi"] | None = None
@@ -124,7 +126,8 @@ def ayarlari_kaydet(istek: AyarIstegi) -> dict[str, Any]:
         raise HTTPException(422, "Gateway adresi http:// ya da https:// ile başlamalı.")
     if istek.gemini_model and istek.gemini_model not in {s["id"] for s in GEMINI_SECENEKLERI}:
         raise HTTPException(422, "Bilinmeyen model.")
-    ayarlar.kaydet({"LLM_BASE_URL": istek.llm_base_url, "GEMINI_API_KEY": istek.gemini_api_key,
+    ayarlar.kaydet({"LLM_BASE_URL": istek.llm_base_url, "LLM_API_KEY": istek.llm_api_key,
+                    "CV_MODEL": istek.llm_model, "GEMINI_API_KEY": istek.gemini_api_key,
                     "GEMINI_MODEL": istek.gemini_model, "CV_MOTOR": istek.motor})
     return durum()
 

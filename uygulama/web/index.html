@@ -261,9 +261,18 @@
           <select id="ayar-model"></select>
           <small id="ayar-model-not">Seçtiğin model cevap veremezse (kota, yoğunluk) otomatik olarak Gemini 3 Flash'a geçilir.</small>
         </label>
-        <label class="alan"><span>Gateway adresi (isteğe bağlı)</span>
-          <input id="ayar-url" placeholder="http://localhost:4000">
-          <small>Doluysa Gemini anahtarı yerine projenin LiteLLM gateway'i kullanılır.</small>
+        <h3 class="ayar-alt">Ağ geçidi (isteğe bağlı: OmniRoute, LiteLLM)</h3>
+        <label class="alan"><span>Ağ geçidi adresi</span>
+          <input id="ayar-url" placeholder="http://localhost:20128/v1">
+          <small>Doluysa ve açıksa Gemini yerine bu ağ geçidi kullanılır; kapalıysa Gemini'ye düşülür.</small>
+        </label>
+        <label class="alan"><span>Ağ geçidi anahtarı</span>
+          <input id="ayar-gw-anahtar" type="password" autocomplete="off" placeholder="Değiştirmek için yeni anahtarı yaz">
+          <small>OmniRoute: Panel → Endpoints'te oluşturduğun anahtar. <span id="gw-anahtar-durum"></span></small>
+        </label>
+        <label class="alan"><span>Model ya da zincir (combo) adı</span>
+          <input id="ayar-gw-model" placeholder="ör. cv-ucretsiz">
+          <small>OmniRoute'ta Combos bölümünde oluşturduğun zincirin adı ya da bir model (ör. gemini).</small>
         </label>
         <p class="not" id="ayar-disaridan" hidden></p>
         <div class="eylemler sol">
