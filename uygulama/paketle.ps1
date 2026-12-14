@@ -14,27 +14,10 @@ Set-Location $kok
 $py = Join-Path $kok ".venv\Scripts\python.exe"
 & $py -m pip install -q pyinstaller pywebview
 
-& $py -m PyInstaller --noconfirm --windowed `
-    --name "CV Uyarlayici" `
-    --icon "uygulama\simge.ico" `
-    --paths "api" `
-    --add-data "uygulama\web;web" `
-    --add-data "uygulama\simge.ico;." `
-    --add-data "uygulama\ilan_dugmesi.js;." `
-    --add-data "api\app\cv\ornekler;app\cv\ornekler" `
-    --collect-submodules app `
-    --collect-data docx `
-    --collect-all fastembed `
-    --collect-all onnxruntime `
-    --collect-all tokenizers `
-    --collect-submodules uvicorn `
-    --hidden-import multipart `
-    --exclude-module gradio `
-    --exclude-module pandas `
-    --exclude-module litellm `
-    --exclude-module matplotlib `
-    --distpath "dist" --workpath "build" `
-    "uygulama\masaustu.py"
+# Tüm paketleme ayarları uygulama\cv_uyarlayici.spec içinde (veri dosyaları, gizli modüller,
+# ucrtbase.dll hariç tutma). Açık bir CV Uyarlayıcı dist klasörünü kilitleyebilir: önce kapat.
+Get-Process "CV Uyarlayici" -ErrorAction SilentlyContinue | Stop-Process -Force
+& $py -m PyInstaller --noconfirm --distpath "dist" --workpath "build" "uygulama\cv_uyarlayici.spec"
 
 if ($LASTEXITCODE -ne 0) { throw "Paketleme başarısız" }
 Write-Host "Hazır: $kok\dist\CV Uyarlayici\CV Uyarlayici.exe"

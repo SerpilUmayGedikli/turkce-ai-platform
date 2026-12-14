@@ -10,3 +10,6 @@ demo/space/
 dist/
 build/
 *.spec
+
+# PyInstaller tarifi (paketle.ps1 kullanır)
+!uygulama/cv_uyarlayici.spec
